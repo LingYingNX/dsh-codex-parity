@@ -1,9 +1,14 @@
-# 默认按内容自动判定；下面对明确类型强制规则，避免 Windows 检出把 LF 变成 CRLF
+# 默认按内容自动判定；下面对明确类型强制规则，避免 Windows 检出破坏字节精确的产物
 * text=auto
 
 # Shell 脚本必须是 LF，否则 Linux CI 上 bash 会因为 shebang 后的 CR 直接失败
 *.sh text eol=lf
 *.bash text eol=lf
+
+# 插件半段是逐字节比对（tests/package.test.mjs 对比 tar 内容与工作区拷贝），
+# 任何换行转换都会让测试在新克隆上失败 —— 必须禁用 text 处理
+DSH-插件工作台/01-插件-dsh-codex-parity/dist/** -text
+*.tgz binary
 
 # Windows 侧脚本与文档保留 CRLF 友好
 *.ps1 text eol=crlf
@@ -11,6 +16,5 @@
 *.bat text eol=crlf
 
 # 二进制
-*.tgz binary
 *.png binary
 *.jpg binary
