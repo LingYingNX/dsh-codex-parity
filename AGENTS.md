@@ -121,9 +121,12 @@ artifacts/codex-src/            openai/codex 快照（d420560，2026-09-30）
 
 ## Scoped AGENTS.md
 
-| 目录 | 说明 |
+本仓库**不跟踪** `artifacts/` 下的任何内容（上游快照与会话轨迹都在 `.gitignore` 里），
+所以下面这些 scoped 规则文件只存在于本地工作副本，干净克隆里没有：
+
+| 本地路径（未跟踪） | 说明 |
 |------|------|
-| [artifacts/codex-src/AGENTS.md](./artifacts/codex-src/AGENTS.md) | 上游 `openai/codex` 自带规则，改那边的代码时必读 |
-| [artifacts/codex-src/codex-rs/tui/src/bottom_pane/AGENTS.md](./artifacts/codex-src/codex-rs/tui/src/bottom_pane/AGENTS.md) | 上游 TUI 底部面板规则 |
+| `artifacts/codex-src/AGENTS.md` | 上游 `openai/codex` 自带规则，改那边的代码时必读 |
+| `artifacts/codex-src/codex-rs/tui/src/bottom_pane/AGENTS.md` | 上游 TUI 底部面板规则 |
 
 > 根文件与 scoped 文件冲突时，以最近的 `AGENTS.md` 为准。
