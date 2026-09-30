@@ -1,0 +1,16 @@
+# 嵌套 git 检出（openai/codex 快照，105 MB，自带 .git）
+artifacts/codex-src/
+
+# DSH 会话轨迹（10 MB 级别，取证用，不入库）
+artifacts/tmp/
+*.jsonl
+
+# 打包与编辑中间产物，可由 node scripts/pack.mjs 重新生成
+DSH-插件工作台/01-插件-dsh-codex-parity/.pack/
+*.preedit
+
+# Node / 编辑器 / OS
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

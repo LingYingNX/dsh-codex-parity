@@ -1,0 +1,36 @@
+name: Harness Verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-harness:
+    name: Verify harness consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify harness (Level 2)
+        run: bash scripts/verify-harness.sh --level=2 --format=github
+
+  plugin-tests:
+    name: Plugin offline tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      # package.test.mjs 校验 release/*.tgz 与工作区拷贝的一致性，
+      # 所以必须先重新打包，再用打包后的归档跑测试。
+      - name: Repack, then run the 104 offline assertions
+        working-directory: DSH-插件工作台/01-插件-dsh-codex-parity
+        run: |
+          node scripts/pack.mjs
+          npm test

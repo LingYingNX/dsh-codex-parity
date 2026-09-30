@@ -1,0 +1,47 @@
+{
+  "name": "dsh-codex-parity",
+  "version": "0.1.0",
+  "description": "为 DeepSeek Harness 复刻 Codex 桌面版的四项对话能力：消息分叉为新对话、基于消息的侧边栏提问、编辑重发（分叉式）、左侧会话列表右键菜单与可恢复删除。",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/formal-host.mjs",
+  "files": [
+    "dist/formal-host.mjs",
+    "dist/formal-client.cjs",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./dist/formal-host.mjs",
+    "./client": "./dist/formal-client.cjs",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-workspace-controller"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.0-rc.2 <0.3.0"
+  },
+  "scripts": {
+    "test": "node tests/host.test.mjs && node tests/host-integration.test.mjs && node tests/client-contract.test.mjs && node tests/package.test.mjs",
+    "test:live": "node tests/live-verify.mjs",
+    "pack": "node scripts/pack.mjs"
+  }
+}
