@@ -1350,6 +1350,18 @@
         })
 
         var releaseMessageLayer = installMessageLayer()
+
+        // The inline editor is a DOM component, not a slotted one: it has to sit
+        // inside the conversation column under the message it edits, while
+        // `shell.overlay` is a frame-wide layer. Re-running the reconcile on every
+        // store change keeps the box mounted while the draft lives outside React.
+        var releaseEditorBridge = subscribe(function () {
+          try {
+            reconcileEditor()
+          } catch (error) {
+            console.warn(LOG + ' editor reconcile failed:', error)
+          }
+        })
         var releaseContextMenu = installSidebarContextMenu()
         var releaseAskTab = registerAskTab(ctx)
 
@@ -1363,9 +1375,6 @@
         })
         slots.inject('shell.overlay', function () {
           return slots.register({ name: 'shell.overlay', id: 'codex-parity-toast' }, ToastHost)
-        })
-        slots.inject('shell.overlay', function () {
-          return slots.register({ name: 'shell.overlay', id: 'codex-parity-edit' }, EditDialog)
         })
         slots.inject('settings.section', function () {
           return slots.register({
@@ -1381,6 +1390,7 @@
         ctx.effect(function () {
           return function () {
             releaseMessageLayer()
+            releaseEditorBridge()
             releaseContextMenu()
             releaseAskTab()
             closeContextMenu()

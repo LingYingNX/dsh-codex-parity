@@ -296,10 +296,13 @@ const tabTypes = []
     assert.equal(found.options.id, 'codex-parity-delete')
     assert.equal(found.options.order, 500, 'must sort after the official pin/rename/fork/archive (100-400)')
   })
-  check('registers the overlay slots (toast + edit dialog)', () => {
+  check('registers the toast overlay and no edit overlay', () => {
     const ids = registrations.filter((r) => r.options.name === 'shell.overlay').map((r) => r.options.id)
     assert.ok(ids.includes('codex-parity-toast'), `expected a toast overlay, got ${ids.join(', ')}`)
-    assert.ok(ids.includes('codex-parity-edit'), `expected an edit overlay, got ${ids.join(', ')}`)
+    // The editor is inline in the conversation column, so it must NOT be a
+    // frame-wide overlay slot: a central modal is exactly what it replaced.
+    assert.ok(!ids.includes('codex-parity-edit'), `the edit dialog must not be an overlay, got ${ids.join(', ')}`)
+    assert.equal(ids.length, 1, `expected exactly one overlay, got ${ids.join(', ')}`)
   })
   check('registers a settings section', () => {
     const found = registrations.find((r) => r.options.name === 'settings.section')
@@ -353,7 +356,6 @@ const tabTypes = []
       [...injected].sort(),
       [
         'settings.section',
-        'shell.overlay',
         'shell.overlay',
         'sidebar.right.pane.tab',
         'sidebar.right.pane.tab.title',
