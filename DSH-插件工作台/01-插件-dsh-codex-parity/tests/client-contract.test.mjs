@@ -2,9 +2,9 @@
  * Client-half contract test.
  *
  * The client bundle is a browser artifact, so this harness supplies the smallest
- * DOM / React / Cordis surface it touches and then asserts the plugin's outward
- * contract: which slots it registers, which services it probes, which host RPC
- * methods it calls, and that a missing optional service never breaks the load.
+ * DOM / React / Cordis surface it touches, then asserts the plugin's outward
+ * contract: the Git button and menu are wired, the non-Git features are gone,
+ * and only the toast overlay is registered.
  *
  * Run: node tests/client-contract.test.mjs
  */
@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
+const source = readFileSync(join(here, '..', 'dist', 'formal-client.cjs'), 'utf8')
 
 let passed = 0
 let failed = 0
@@ -30,7 +31,7 @@ function check(label, fn) {
   }
 }
 
-//#region minimal DOM
+//#region minimal DOM / React / Cordis
 
 function makeElement(tag) {
   const node = {
@@ -41,8 +42,7 @@ function makeElement(tag) {
     style: {},
     className: '',
     textContent: '',
-    hidden: false,
-    disabled: false,
+    innerHTML: '',
     parentNode: null,
     __listeners: {},
     appendChild(child) {
@@ -56,28 +56,16 @@ function makeElement(tag) {
       child.parentNode = null
       return child
     },
-    contains(other) {
-      if (other === node) return true
-      return node.children.some((child) => child.contains(other))
-    },
     setAttribute(name, value) {
       node.attributes[name] = String(value)
     },
     getAttribute(name) {
       return Object.prototype.hasOwnProperty.call(node.attributes, name) ? node.attributes[name] : null
     },
-    removeAttribute(name) {
-      delete node.attributes[name]
-    },
     addEventListener(type, handler) {
       ;(node.__listeners[type] = node.__listeners[type] || []).push(handler)
     },
-    removeEventListener(type, handler) {
-      const list = node.__listeners[type]
-      if (list === undefined) return
-      const index = list.indexOf(handler)
-      if (index !== -1) list.splice(index, 1)
-    },
+    removeEventListener() {},
     querySelector() {
       return null
     },
@@ -117,75 +105,19 @@ globalThis.document.head.appendChild = function (child) {
 globalThis.window = globalThis
 globalThis.innerWidth = 1440
 globalThis.innerHeight = 900
-globalThis.requestAnimationFrame = (fn) => globalThis.setTimeout(fn, 0)
-globalThis.cancelAnimationFrame = (handle) => globalThis.clearTimeout(handle)
-globalThis.MutationObserver = class {
-  observe() {}
-  disconnect() {}
-}
-globalThis.localStorage = {
-  __data: {},
-  getItem(key) {
-    return Object.prototype.hasOwnProperty.call(this.__data, key) ? this.__data[key] : null
-  },
-  setItem(key, value) {
-    this.__data[key] = String(value)
-  }
-}
-
-//#endregion
-
-//#region minimal React
-
-const element = (type, props, ...children) => ({
-  __element: true,
-  type,
-  props: props === null || props === undefined ? {} : props,
-  children: children.flat()
-})
+globalThis.setInterval = () => 0
+globalThis.clearInterval = () => {}
 
 const react = {
-  createElement: element,
-  Fragment: Symbol('Fragment'),
-  memo: (component) => component,
-  useState(initial) {
-    return [typeof initial === 'function' ? initial() : initial, () => {}]
-  },
-  useEffect() {},
-  useCallback(fn) {
-    return fn
-  },
-  useMemo(fn) {
-    return fn()
-  },
-  useRef(value) {
-    return { current: value === undefined ? null : value }
-  },
-  useId() {
-    return 'test-id'
-  }
+  createElement: (type, props, ...children) => ({ type, props, children }),
+  useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+  useEffect: () => {}
 }
-
-const rendered = []
-const reactDom = {
-  render(tree, node) {
-    rendered.push({ tree, node })
-    return node
-  },
-  unmountComponentAtNode() {
-    return true
-  }
-}
-
-//#endregion
-
-//#region minimal Cordis
+const reactDom = { unmountComponentAtNode: () => true, render: () => true }
 
 const registrations = []
 const injected = []
 const effects = []
-const rpcCalls = []
-
 const moduleLoader = { pending: [] }
 globalThis.__ModuleLoader__ = {
   load(registration) {
@@ -193,34 +125,11 @@ globalThis.__ModuleLoader__ = {
   }
 }
 
-function makeCtx(overrides = {}) {
-  const ctx = {
-    get(name) {
-      if (Object.prototype.hasOwnProperty.call(overrides.services, name)) return overrides.services[name]
-      return undefined
-    },
-    // Cordis Context.inject(names, callback): runs the callback once every named
-    // service exists, and again after it is re-provided. The plugin uses this to
-    // reach sidebarRightTabs, whose provider may activate after this entry.
-    inject(names, callback) {
-      const list = Array.isArray(names) ? names : [names]
-      if (list.every((name) => overrides.services[name] !== undefined)) callback(overrides.services)
-      return () => {}
-    },
-    effect(fn) {
-      effects.push(fn)
-    }
-  }
+function makeCtx() {
   const slots = {
     inject(name, cb) {
       injected.push(name)
-      if (typeof cb === 'function') {
-        try {
-          cb()
-        } catch (error) {
-          /* a declaration mismatch would surface as a failed assertion below */
-        }
-      }
+      if (typeof cb === 'function') cb()
       return () => {}
     },
     register(options, component) {
@@ -228,17 +137,24 @@ function makeCtx(overrides = {}) {
       return () => {}
     }
   }
-  ctx.slots = slots
-  if (overrides.services.slots === undefined) overrides.services.slots = slots
-  return ctx
+  const services = { slots, connection: { rpc: { call: async () => ({ ok: true, value: { version: '0.1.0' } }) } } }
+  return {
+    get(name) {
+      return services[name]
+    },
+    effect(fn) {
+      effects.push(fn)
+    },
+    inject(names, callback) {
+      callback(services)
+      return () => {}
+    }
+  }
 }
 
 //#endregion
 
 function loadClient() {
-  // The bundle is a browser artifact; evaluate it with the harness already in
-  // place so its `__ModuleLoader__.load` call lands in `moduleLoader.pending`.
-  const source = readFileSync(join(here, '..', 'dist', 'formal-client.cjs'), 'utf8')
   const evaluate = new Function('require', 'document', 'window', 'globalThis', source)
   evaluate(
     (specifier) => {
@@ -271,139 +187,84 @@ check('hard-requires only the slots service', () => {
   assert.deepEqual(plugin.inject, ['slots'])
 })
 
-console.log('\n== full deployment ==')
-const tabTypes = []
-{
-  const services = {
-    sessions: { refresh: async () => {}, rename: async () => {}, list: { getSnapshot: () => [] } },
-    uiWorkspace: { openSession() {} },
-    sidebarRight: { openTab() {} },
-    sidebarRightTabs: {
-      register(definition) {
-        tabTypes.push(definition)
-        return () => {}
-      }
-    },
-    connection: { rpc: { call: (channel, method, payload) => { rpcCalls.push({ channel, method, payload }); return Promise.resolve({ ok: true, value: { ok: true } }) } } }
-  }
-  const ctx = makeCtx({ services })
-  check('apply() does not throw with every service present', () => {
-    plugin.apply(ctx)
-  })
-  check('registers the sidebar session menu row', () => {
-    const found = registrations.find((r) => r.options.name === 'sidebar.workspaces.session.menu.item')
-    assert.ok(found, 'expected a sidebar.workspaces.session.menu.item registration')
-    assert.equal(found.options.id, 'codex-parity-delete')
-    assert.equal(found.options.order, 500, 'must sort after the official pin/rename/fork/archive (100-400)')
-  })
-  check('registers the toast overlay and no edit overlay', () => {
-    const ids = registrations.filter((r) => r.options.name === 'shell.overlay').map((r) => r.options.id)
-    assert.ok(ids.includes('codex-parity-toast'), `expected a toast overlay, got ${ids.join(', ')}`)
-    // The editor is inline in the conversation column, so it must NOT be a
-    // frame-wide overlay slot: a central modal is exactly what it replaced.
-    assert.ok(!ids.includes('codex-parity-edit'), `the edit dialog must not be an overlay, got ${ids.join(', ')}`)
-    assert.equal(ids.length, 1, `expected exactly one overlay, got ${ids.join(', ')}`)
-  })
-  check('registers a settings section', () => {
-    const found = registrations.find((r) => r.options.name === 'settings.section')
-    assert.ok(found)
-    assert.equal(found.options.id, 'codex-parity')
-    assert.equal(typeof found.options.label, 'function')
-    assert.equal(found.options.label(), 'Codex 功能复刻')
-  })
-  check('registers the ask tab body and title', () => {
-    const keys = registrations
-      .filter((r) => r.options.name === 'sidebar.right.pane.tab' || r.options.name === 'sidebar.right.pane.tab.title')
-      .map((r) => r.options.name)
-    assert.ok(keys.includes('sidebar.right.pane.tab'), 'expected a pane tab body')
-    assert.ok(keys.includes('sidebar.right.pane.tab.title'), 'expected a pane tab title')
-  })
-  check('registers the right-sidebar tab type', () => {
-    assert.equal(tabTypes.length, 1, 'expected exactly one sidebarRightTabs.register call')
-    const definition = tabTypes[0]
-    assert.equal(definition.id, 'dsh-codex-parity.ask')
-    assert.equal(definition.kind, 'codex-parity-ask')
-    assert.equal(definition.multiple, true, 'each ask panel is its own instance')
-    assert.equal(typeof definition.title, 'function')
-  })
-  check('the ask tab body reads its session from tab params', () => {
-    const body = registrations.find((r) => r.options.name === 'sidebar.right.pane.tab')
-    assert.ok(body, 'expected a pane tab body registration')
-    // Render it with a params-carrying tab and confirm it does not throw and
-    // issues a readTail for exactly that session.
-    const tree = body.component({
-      useTabInfo: () => ({ tab: { params: { sessionId: 'session-abc', quote: 'hi' } }, sidebar: {}, panel: {} })
-    })
-    assert.ok(tree, 'the ask tab must render a tree')
-  })
-  check('injects every optional slot it renders into', () => {
-    for (const name of ['sidebar.workspaces.session.menu.item', 'shell.overlay', 'settings.section']) {
-      assert.ok(injected.includes(name), `expected slots.inject("${name}")`)
-    }
-  })
-  check('probes the host over RPC', () => {
-    assert.ok(rpcCalls.length > 0, 'expected at least one host call during apply')
-    assert.equal(rpcCalls[0].method, 'ping')
-  })
-  check('registers a teardown effect', () => {
-    assert.ok(effects.length > 0)
-    const cleanup = effects[0]()
-    assert.equal(typeof cleanup, 'function')
-    assert.doesNotThrow(() => cleanup(), 'the lifetime disposer must be idempotent-safe')
-  })
-  check('injects every slot key exactly once', () => {
-    assert.deepEqual(
-      [...injected].sort(),
-      [
-        'settings.section',
-        'shell.overlay',
-        'sidebar.right.pane.tab',
-        'sidebar.right.pane.tab.title',
-        'sidebar.workspaces.session.menu.item'
-      ]
-    )
-    // Every registration must be declaration-gated: registering before the owner
-    // declares the key throws and takes the whole client entry down with it.
-    assert.equal(registrations.length, injected.length, 'each registration must go through slots.inject')
-  })
-}
-
-console.log('\n== degraded deployment (no optional services) ==')
-{
-  const registrationsBefore = registrations.length
-  const services = { slots: undefined }
-  const ctx = makeCtx({ services })
-  let threw = null
-  try {
-    plugin.apply(ctx)
-  } catch (error) {
-    threw = error
-  }
-  check('apply() survives missing sessions/uiWorkspace/sidebarRight/connection', () => {
-    assert.equal(threw, null, threw === null ? '' : String(threw))
-  })
-  check('still registers the sidebar menu + overlays', () => {
-    const added = registrations.slice(registrationsBefore)
-    const names = added.map((r) => r.options.name)
-    assert.ok(names.includes('sidebar.workspaces.session.menu.item'))
-    assert.ok(names.includes('shell.overlay'))
-    assert.ok(names.includes('settings.section'))
-  })
-}
+console.log('\n== deployment ==')
+check('apply() does not throw with the slots + connection services present', () => {
+  plugin.apply(makeCtx())
+})
+check('registers the toast overlay and nothing else', () => {
+  assert.deepEqual(registrations.map((r) => r.options.name), ['shell.overlay'])
+})
+check('injects only the overlay slot it renders into', () => {
+  assert.deepEqual(injected, ['shell.overlay'])
+})
+check('registers a teardown effect', () => {
+  assert.equal(effects.length, 1)
+  assert.equal(typeof effects[0](), 'function')
+})
 
 console.log('\n== styles ==')
 check('injects a single style tag keyed by plugin id', () => {
   assert.ok(styleTags.length >= 1, 'expected at least one <style> tag')
   assert.equal(styleTags[0].dataset.plugin, 'dsh-codex-parity')
-  assert.ok(styleTags[0].textContent.length > 500, 'expected the full stylesheet')
-  assert.ok(styleTags[0].textContent.includes('.dcp-msg-actions'))
+  assert.ok(styleTags[0].textContent.includes('.dcp-git-menu{'))
+  assert.ok(styleTags[0].textContent.includes('.dcp-git-btn{'))
+})
+check('uses Source Han Sans at medium weight throughout', () => {
+  const css = styleTags[0].textContent
+  assert.ok(css.includes('思源黑体 Medium'), 'the plugin should prefer the installed medium family')
+  assert.ok(css.includes('"思源黑体"'), 'the base family is the fallback')
+  assert.ok(css.includes('font-weight:500'), 'text renders at medium weight')
+  assert.ok(!/Outfit|JetBrains Mono/.test(css), 'previous display/mono fonts must be gone')
 })
 
-console.log('\n== message-layer selectors ==')
-check('anchors on the official data attributes, not hashed class names', () => {
-  const css = styleTags[0].textContent
-  assert.ok(css.includes('[data-chat-flow-kind="user"]'), 'hover rule must key off the stable attribute')
-  assert.ok(!/_bfNlQW_|x_aT3a_/.test(css), 'must not depend on hashed CSS-module class names')
+console.log('\n== git feature only ==')
+check('the header button is installed and anchored to the workspace pill', () => {
+  assert.ok(source.includes('installGitButton()'), 'the header button has to be installed')
+  assert.ok(source.includes('data-conversation-header'), 'the button anchors on the conversation header')
+  assert.ok(source.includes("closest('[data-open-target]')"), 'it sits outside the workspace split control')
+})
+check('the menu offers commit / push / switch branch / init', () => {
+  for (const act of ['commit', 'push', 'switch', 'init']) {
+    assert.ok(source.includes(`data-act="${act}"`), `missing menu action ${act}`)
+  }
+  assert.ok(source.indexOf('data-act="init"') > source.indexOf('data-act="switch"'), 'init is the last item')
+})
+check('the menu reads real git state over RPC', () => {
+  assert.ok(source.includes("rpcCall('gitState'"), 'the menu reads real git state')
+  assert.ok(source.includes("gitAct('gitBranchSwitch'"), 'branch switching goes through the host')
+  assert.ok(source.includes("gitAct('gitBranchCreate'"), 'branch creation goes through the host')
+  assert.ok(source.includes("gitAct('gitCommit'"), 'commit goes through the host')
+  assert.ok(source.includes("gitAct('gitPush'"), 'push goes through the host')
+  assert.ok(source.includes("gitAct('gitInit'"), 'initialization goes through the host')
+})
+check('the create-and-switch button opens a naming dialog', () => {
+  assert.ok(source.includes('function openGitBranchCreateDialog('), 'the create button has to open a dialog')
+  assert.ok(source.includes('function openGitDialog('), 'both dialogs share one text-input implementation')
+  assert.ok(source.includes('data-git-input'), 'the shared dialog has a text input')
+  const createOption = source.indexOf('data-git-create')
+  const createHandler = source.indexOf("pop.querySelector('[data-git-create]')")
+  assert.ok(createOption > 0 && createHandler > createOption, 'the create button must be looked up before its handler is bound')
+})
+check('summaries and branch rows carry the expected detail', () => {
+  assert.ok(source.includes('dcp-git-summary'), 'the summary line stays')
+  assert.ok(source.includes('dcp-git-add') && source.includes('dcp-git-del'), 'totals stay visible')
+  assert.ok(source.includes('未提交: '), 'a dirty current branch reports its file count')
+})
+check('the commit row reports the dirty file count', () => {
+  assert.ok(source.includes('.dcp-git-hint{'), 'the hint needs its styling')
+  assert.ok(source.includes("'<span class=\"dcp-git-hint\">未提交 ' + state.totals.n + ' 个</span>'"),
+    'the commit row shows the dirty file count')
+  const commitRow = source.slice(source.indexOf('data-act="commit"'), source.indexOf('data-act="push"'))
+  assert.ok(commitRow.includes('dirtyCount'), 'the commit row must render the count')
+})
+check('remote aliases are never listed', () => {
+  assert.ok(!source.includes("item.remote !== true"), 'the client no longer filters by a host guess')
+  assert.ok(!/refs\/remotes/.test(source), 'the client must not enumerate remotes')
+})
+check('the removed features leave no trace', () => {
+  for (const gone of ['dcp-msg-actions', 'dcp-selbar', 'dcp-editor', 'dcp-ask', 'DeleteSession', 'installSidebarContextMenu', 'AskTab', 'trashSession', 'forkAt', 'promptSession']) {
+    assert.ok(!source.includes(gone), `removed feature still present: ${gone}`)
+  }
 })
 
 console.log(`\n${passed} passed, ${failed} failed\n`)

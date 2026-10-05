@@ -1,7 +1,7 @@
 {
   "name": "dsh-codex-parity",
   "version": "0.1.0",
-  "description": "为 DeepSeek Harness 复刻 Codex 桌面版的四项对话能力：消息分叉为新对话、基于消息的侧边栏提问、编辑重发（分叉式）、左侧会话列表右键菜单与可恢复删除。",
+  "description": "为 DeepSeek Harness (DSH Desktop) 加一个 Codex 风格的 Git 面板：会话头部 Git 按钮，提供提交、推送、切换分支、创建并切换与初始化仓库。",
   "license": "MIT",
   "type": "module",
   "main": "./dist/formal-host.mjs",
@@ -25,13 +25,7 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-slots",
-        "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-workspace",
-        "@deepseek-ai/dsh-client-ui-sidebar-right",
-        "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-connection",
-        "@deepseek-ai/dsh-api-session-controller",
-        "@deepseek-ai/dsh-api-workspace-controller"
+        "@deepseek-ai/dsh-client-connection"
       ]
     }
   },

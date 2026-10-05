@@ -1,0 +1,40 @@
+{
+  "name": "dsh-codex-typography",
+  "version": "0.1.0",
+  "description": "让 DeepSeek Harness 的推理正文与会话流排版与 Codex 一致：恢复标题层级、把正文提到次级强调、把块间距收敛为单一刻度。",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/formal-host.mjs",
+  "files": [
+    "dist/formal-host.mjs",
+    "dist/formal-client.cjs",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./dist/formal-host.mjs",
+    "./client": "./dist/formal-client.cjs",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.0-rc.2 <0.3.0"
+  },
+  "scripts": {
+    "test": "node tests/client-contract.test.mjs",
+    "pack": "node scripts/pack.mjs"
+  }
+}

@@ -46,7 +46,10 @@ check('declares the bundle patch', () => {
 check('declares a web client with injections', () => {
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.ok(Array.isArray(manifest.dsh.client.inject))
-  assert.ok(manifest.dsh.client.inject.length >= 4)
+  assert.deepEqual(manifest.dsh.client.inject, [
+    '@deepseek-ai/dsh-client-ui-slots',
+    '@deepseek-ai/dsh-client-connection'
+  ])
 })
 check('injects the slot registry', () => {
   assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-slots'))
