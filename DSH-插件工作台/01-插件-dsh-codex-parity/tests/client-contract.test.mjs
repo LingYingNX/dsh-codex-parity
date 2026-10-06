@@ -1,10 +1,11 @@
 /**
  * Client-half contract test.
  *
- * The client bundle is a browser artifact, so this harness supplies the smallest
- * DOM / React / Cordis surface it touches, then asserts the plugin's outward
- * contract: the Git button and menu are wired, the non-Git features are gone,
- * and only the toast overlay is registered.
+ * The client bundle is a browser artifact, so this harness supplies a small DOM,
+ * React and Cordis surface and then drives the plugin's real seam — the markup
+ * builders and mount functions on `plugin.__test` — instead of grepping the
+ * bundle's source text. Assertions here execute behaviour: a mounted menu, a
+ * clicked row, a reopened dialog.
  *
  * Run: node tests/client-contract.test.mjs
  */
@@ -33,6 +34,55 @@ function check(label, fn) {
 
 //#region minimal DOM / React / Cordis
 
+const VOID_TAGS = new Set(['INPUT', 'BR', 'HR', 'IMG'])
+
+/**
+ * Parse one markup string into flat nodes. Flat is enough: the plugin only ever
+ * looks elements up by attribute, never by structure.
+ */
+function parseMarkup(html) {
+  const nodes = []
+  const tag = /<([a-zA-Z][\w-]*)((?:\s+[^<>]*?)?)\s*\/?>/g
+  let match
+  while ((match = tag.exec(html)) !== null) {
+    const node = makeElement(match[1])
+    const attrs = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*"([^"]*)")?/g
+    let attr
+    while ((attr = attrs.exec(match[2] || '')) !== null) {
+      if (attr[1] === '') continue
+      node.attributes[attr[1]] = attr[2] === undefined ? '' : attr[2]
+      if (attr[1] === 'class') node.className = attr[2] === undefined ? '' : attr[2]
+      if (attr[1] === 'disabled') node.disabled = true
+    }
+    if (!VOID_TAGS.has(node.tagName)) {
+      node.textContent = html.slice(tag.lastIndex).split('<')[0].trim()
+    }
+    nodes.push(node)
+  }
+  return nodes
+}
+
+function matchesSelector(node, selector) {
+  const tag = selector.match(/^([a-zA-Z][\w-]*)/)
+  if (tag !== null && node.tagName !== tag[1].toUpperCase()) return false
+  const cls = selector.match(/\.([\w-]+)/)
+  if (cls !== null && !String(node.className).split(/\s+/).includes(cls[1])) return false
+  const attr = selector.match(/\[([\w-]+)(?:="([^"]*)")?\]/)
+  if (attr !== null) {
+    if (!Object.prototype.hasOwnProperty.call(node.attributes, attr[1])) return false
+    if (attr[2] !== undefined && node.attributes[attr[1]] !== attr[2]) return false
+  }
+  return true
+}
+
+function descendants(node, out = []) {
+  for (const child of node.children) {
+    out.push(child)
+    descendants(child, out)
+  }
+  return out
+}
+
 function makeElement(tag) {
   const node = {
     tagName: String(tag).toUpperCase(),
@@ -42,9 +92,20 @@ function makeElement(tag) {
     style: {},
     className: '',
     textContent: '',
-    innerHTML: '',
+    value: '',
+    disabled: false,
+    focused: false,
     parentNode: null,
+    __html: '',
     __listeners: {},
+    get innerHTML() {
+      return node.__html
+    },
+    set innerHTML(value) {
+      node.__html = String(value)
+      node.children = parseMarkup(node.__html)
+      node.children.forEach((child) => { child.parentNode = node })
+    },
     appendChild(child) {
       child.parentNode = node
       node.children.push(child)
@@ -60,20 +121,38 @@ function makeElement(tag) {
       node.attributes[name] = String(value)
     },
     getAttribute(name) {
+      if (name === 'class') return node.className
       return Object.prototype.hasOwnProperty.call(node.attributes, name) ? node.attributes[name] : null
     },
     addEventListener(type, handler) {
       ;(node.__listeners[type] = node.__listeners[type] || []).push(handler)
     },
     removeEventListener() {},
-    querySelector() {
-      return null
+    querySelector(selector) {
+      return descendants(node).find((child) => matchesSelector(child, selector)) || null
     },
-    querySelectorAll() {
-      return []
+    querySelectorAll(selector) {
+      return descendants(node).filter((child) => matchesSelector(child, selector))
     },
     closest() {
       return null
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, right: 120, bottom: 24, width: 120, height: 24 }
+    },
+    focus() {
+      node.focused = true
+    },
+    /** Run the listeners for one event type, the way a browser would. */
+    fire(type, extra = {}) {
+      const event = Object.assign({ target: node, key: undefined }, extra, {
+        stopPropagation() {},
+        preventDefault() {}
+      })
+      for (const handler of node.__listeners[type] || []) handler(event)
+    },
+    click() {
+      node.fire('click')
     }
   }
   return node
@@ -89,10 +168,10 @@ globalThis.document = {
     if (selector.startsWith('style[data-plugin=')) {
       return styleTags.find((tag) => tag.dataset.plugin === selector.split('"')[1]) || null
     }
-    return null
+    return globalThis.document.body.querySelector(selector)
   },
-  querySelectorAll() {
-    return []
+  querySelectorAll(selector) {
+    return globalThis.document.body.querySelectorAll(selector)
   },
   addEventListener() {},
   removeEventListener() {}
@@ -186,6 +265,13 @@ check('exports inject + apply', () => {
 check('hard-requires only the slots service', () => {
   assert.deepEqual(plugin.inject, ['slots'])
 })
+check('exposes the same kind of test seam as the host half', () => {
+  const seam = plugin.__test
+  assert.ok(seam, 'the plugin must expose __test')
+  for (const name of ['gitMenuMarkup', 'gitBranchPopMarkup', 'gitDialogMarkup', 'mountGitMenu', 'mountGitBranchPop', 'mountGitDialog', 'deps']) {
+    assert.equal(typeof seam[name], 'function', `__test.${name} must be a function`)
+  }
+})
 
 console.log('\n== deployment ==')
 check('apply() does not throw with the slots + connection services present', () => {
@@ -209,57 +295,164 @@ check('injects a single style tag keyed by plugin id', () => {
   assert.ok(styleTags[0].textContent.includes('.dcp-git-menu{'))
   assert.ok(styleTags[0].textContent.includes('.dcp-git-btn{'))
 })
-check('uses Source Han Sans at medium weight throughout', () => {
+check('uses Source Han Sans at light weight, scaled 1.2x', () => {
   const css = styleTags[0].textContent
-  assert.ok(css.includes('思源黑体 Medium'), 'the plugin should prefer the installed medium family')
+  assert.ok(css.includes('思源黑体 Light'), 'the plugin should prefer the installed light family')
   assert.ok(css.includes('"思源黑体"'), 'the base family is the fallback')
-  assert.ok(css.includes('font-weight:500'), 'text renders at medium weight')
+  assert.ok(css.includes('font-weight:300'), 'text renders at light weight')
+  assert.ok(css.includes('font-size:13.2px'), 'menu rows keep the 1.2x body size')
+  assert.ok(css.includes('.dcp-git-menu{position:fixed;z-index:2147483004;width:168px;'), 'the menu frame is 0.75x wide')
+  assert.ok(css.includes('.dcp-git-pop{position:fixed;z-index:2147483004;width:168px;'), 'the branch pop frame is 0.75x wide')
+  assert.ok(css.includes('.dcp-git-dialog{width:300px;'), 'the dialog frame is 0.75x wide')
+  assert.ok(!/width:(224|400)px/.test(css), 'the pre-scale frame sizes must be gone')
+  const sizes = [...css.matchAll(/font-size:([0-9.]+)px/g)].map((m) => Number(m[1]))
+  // The type scale: 12px UI body, 13.2px rows, and the small/xs end used by hints
+  // and notes. Anything outside this set means a stray, un-reviewed size slipped in.
+  const tiers = new Set([10.8, 11.4, 12, 12.6, 13.2, 13.8, 15.6])
+  const stray = sizes.filter((size) => !tiers.has(size))
+  assert.deepEqual(stray, [], `unscaled font sizes remain: ${stray.join(', ')}`)
   assert.ok(!/Outfit|JetBrains Mono/.test(css), 'previous display/mono fonts must be gone')
 })
 
-console.log('\n== git feature only ==')
+console.log('\n== git menu behaviour ==')
+
+const seam = plugin.__test
+const anchor = makeElement('button')
+
+/** A gitState the menu/pop can render. */
+function gitState(over = {}) {
+  return Object.assign({
+    isRepo: true,
+    branch: 'main',
+    mainBranch: 'main',
+    detachedSha: '',
+    totals: { n: 0, add: 3, del: 1 },
+    branches: [
+      { name: 'main', current: true },
+      { name: 'topic/login', current: false }
+    ],
+    blockedBranches: []
+  }, over)
+}
+
+/** Mount a surface with the real deps, overriding only what the test watches. */
+function mount(kind, state, overrides = {}) {
+  const deps = Object.assign(seam.deps(), overrides)
+  const surface = kind === 'menu' ? seam.mountGitMenu(anchor, state, deps) : seam.mountGitBranchPop(anchor, state, deps)
+  return { surface, deps }
+}
+
+const actCalls = []
+function recordingDeps(over = {}) {
+  return Object.assign(seam.deps(), {
+    act: (method, payload, message, target) => actCalls.push({ method, payload, message, target })
+  }, over)
+}
+
+check('1. the commit row reports how many files are uncommitted', () => {
+  const markup = seam.gitMenuMarkup(gitState({ totals: { n: 5, add: 31, del: 39 } }))
+  assert.ok(markup.includes('未提交 5 个'), 'the dirty count must render on the commit row')
+  assert.ok(markup.includes('+31') && markup.includes('-39'), 'the totals must stay visible')
+})
+check('the 切换分支 row carries its own glyph', () => {
+  const markup = seam.gitMenuMarkup(gitState())
+  const row = markup.slice(markup.indexOf('data-act="switch"'), markup.indexOf('data-act="init"'))
+  assert.ok(row.includes('dcp-git-icon'), 'the switch row needs the list glyph')
+  assert.ok(row.includes('width="17"') && row.includes('height="17"'), 'the glyph is scaled 1.2x with the rows')
+  assert.ok(row.includes('viewBox="0 0 1024 1024"'), 'the glyph is a 1024-grid icon, not the 24-grid stroke set')
+  assert.ok(!row.includes('stroke="currentColor"'), 'a filled glyph must not inherit the stroke wrapper')
+})
+check('2. outside a repo only init is available', () => {
+  actCalls.length = 0
+  const { surface } = mount('menu', gitState({ isRepo: false, branch: null }), recordingDeps())
+  assert.equal(surface.node.querySelector('[data-act="init"]').disabled, false)
+  for (const act of ['commit', 'push', 'switch']) {
+    assert.equal(surface.node.querySelector(`[data-act="${act}"]`).disabled, true, `${act} must be disabled`)
+  }
+  surface.node.querySelector('[data-act="init"]').click()
+  assert.equal(actCalls.length, 1)
+  assert.equal(actCalls[0].method, 'gitInit')
+  surface.close()
+})
+check('3. inside a repo init is disabled', () => {
+  const { surface } = mount('menu', gitState())
+  assert.equal(surface.node.querySelector('[data-act="init"]').disabled, true)
+  assert.equal(surface.node.querySelector('[data-act="commit"]').disabled, false)
+  surface.close()
+})
+check('4. the commit row opens a dialog whose confirm needs a message', () => {
+  actCalls.length = 0
+  document.body.children.length = 0
+  const { surface } = mount('menu', gitState(), recordingDeps())
+  surface.node.querySelector('[data-act="commit"]').click()
+  const confirm = document.body.querySelector('[data-git-confirm]')
+  assert.ok(confirm, 'clicking 提交 has to open the dialog')
+  assert.equal(confirm.disabled, true, 'an empty message must disable confirm')
+  const input = document.body.querySelector('[data-git-input]')
+  input.value = 'fix the thing'
+  input.fire('input')
+  assert.equal(confirm.disabled, false, 'a message must enable confirm')
+  confirm.click()
+  assert.equal(actCalls[actCalls.length - 1].method, 'gitCommit')
+  assert.deepEqual(actCalls[actCalls.length - 1].payload, { message: 'fix the thing' })
+  surface.close()
+})
+check('5. clicking 初始化 calls gitInit', () => {
+  actCalls.length = 0
+  const { surface } = mount('menu', gitState(), recordingDeps())
+  surface.node.querySelector('[data-act="init"]').disabled = false
+  surface.node.querySelector('[data-act="init"]').click()
+  assert.deepEqual(actCalls.map((c) => c.method), ['gitInit'])
+  surface.close()
+})
+check('6. clicking a branch row switches to that branch', () => {
+  actCalls.length = 0
+  const { surface } = mount('branchPop', gitState(), recordingDeps())
+  surface.node.querySelector('[data-branch="topic/login"]').click()
+  assert.equal(actCalls.length, 1)
+  assert.equal(actCalls[0].method, 'gitBranchSwitch')
+  assert.deepEqual(actCalls[0].payload, { branch: 'topic/login' })
+  surface.close()
+})
+check('7. 创建并切换 opens the naming dialog', () => {
+  document.body.children.length = 0
+  const { surface } = mount('branchPop', gitState(), recordingDeps())
+  surface.node.querySelector('[data-git-create]').click()
+  const input = document.body.querySelector('[data-git-input]')
+  assert.ok(input, 'the create button has to open a naming dialog')
+  const backdrop = document.body.children[document.body.children.length - 1]
+  assert.ok(backdrop.innerHTML.includes('新建分支'), 'the dialog must be the branch one')
+  surface.close()
+})
+check('8. every local branch renders, slashed names included', () => {
+  const { surface } = mount('branchPop', gitState())
+  const names = surface.node.querySelectorAll('[data-branch]').map((node) => node.getAttribute('data-branch'))
+  assert.deepEqual(names.sort(), ['main', 'topic/login'])
+  assert.ok(!names.some((name) => name.startsWith('origin/')), 'no remote alias may render')
+  surface.close()
+})
+check('9. a blocked branch is rendered as disabled', () => {
+  actCalls.length = 0
+  const state = gitState({ blockedBranches: [{ branch: 'topic/login', path: 'E:/elsewhere' }] })
+  const { surface } = mount('branchPop', state, recordingDeps())
+  const row = surface.node.querySelector('[data-branch="topic/login"]')
+  assert.equal(row.getAttribute('data-disabled'), '1')
+  row.click()
+  assert.equal(actCalls.length, 0, 'a blocked branch must not switch')
+  surface.close()
+})
+
+console.log('\n== wiring that behaviour cannot express ==')
 check('the header button is installed and anchored to the workspace pill', () => {
   assert.ok(source.includes('installGitButton()'), 'the header button has to be installed')
   assert.ok(source.includes('data-conversation-header'), 'the button anchors on the conversation header')
   assert.ok(source.includes("closest('[data-open-target]')"), 'it sits outside the workspace split control')
 })
-check('the menu offers commit / push / switch branch / init', () => {
-  for (const act of ['commit', 'push', 'switch', 'init']) {
-    assert.ok(source.includes(`data-act="${act}"`), `missing menu action ${act}`)
-  }
-  assert.ok(source.indexOf('data-act="init"') > source.indexOf('data-act="switch"'), 'init is the last item')
-})
-check('the menu reads real git state over RPC', () => {
-  assert.ok(source.includes("rpcCall('gitState'"), 'the menu reads real git state')
-  assert.ok(source.includes("gitAct('gitBranchSwitch'"), 'branch switching goes through the host')
-  assert.ok(source.includes("gitAct('gitBranchCreate'"), 'branch creation goes through the host')
-  assert.ok(source.includes("gitAct('gitCommit'"), 'commit goes through the host')
-  assert.ok(source.includes("gitAct('gitPush'"), 'push goes through the host')
-  assert.ok(source.includes("gitAct('gitInit'"), 'initialization goes through the host')
-})
-check('the create-and-switch button opens a naming dialog', () => {
-  assert.ok(source.includes('function openGitBranchCreateDialog('), 'the create button has to open a dialog')
-  assert.ok(source.includes('function openGitDialog('), 'both dialogs share one text-input implementation')
-  assert.ok(source.includes('data-git-input'), 'the shared dialog has a text input')
-  const createOption = source.indexOf('data-git-create')
-  const createHandler = source.indexOf("pop.querySelector('[data-git-create]')")
-  assert.ok(createOption > 0 && createHandler > createOption, 'the create button must be looked up before its handler is bound')
-})
-check('summaries and branch rows carry the expected detail', () => {
-  assert.ok(source.includes('dcp-git-summary'), 'the summary line stays')
-  assert.ok(source.includes('dcp-git-add') && source.includes('dcp-git-del'), 'totals stay visible')
-  assert.ok(source.includes('未提交: '), 'a dirty current branch reports its file count')
-})
-check('the commit row reports the dirty file count', () => {
-  assert.ok(source.includes('.dcp-git-hint{'), 'the hint needs its styling')
-  assert.ok(source.includes("'<span class=\"dcp-git-hint\">未提交 ' + state.totals.n + ' 个</span>'"),
-    'the commit row shows the dirty file count')
-  const commitRow = source.slice(source.indexOf('data-act="commit"'), source.indexOf('data-act="push"'))
-  assert.ok(commitRow.includes('dirtyCount'), 'the commit row must render the count')
-})
-check('remote aliases are never listed', () => {
-  assert.ok(!source.includes("item.remote !== true"), 'the client no longer filters by a host guess')
-  assert.ok(!/refs\/remotes/.test(source), 'the client must not enumerate remotes')
+check('the header button uses the Git glyph, not the branch stroke icon', () => {
+  const button = source.slice(source.indexOf("button.innerHTML ="), source.indexOf('group.parentNode.insertBefore(button, group)'))
+  assert.ok(button.includes("gitGlyph('git'"), 'the header button swaps to the Git glyph')
+  assert.ok(!button.includes("gitIcon('branch'"), 'the old branch stroke icon is gone from the button')
+  assert.ok(source.includes('dcp-git-icon'), 'the glyph wrapper class must exist')
 })
 check('the removed features leave no trace', () => {
   for (const gone of ['dcp-msg-actions', 'dcp-selbar', 'dcp-editor', 'dcp-ask', 'DeleteSession', 'installSidebarContextMenu', 'AskTab', 'trashSession', 'forkAt', 'promptSession']) {

@@ -225,6 +225,27 @@ try {
     assert.equal(result.ok, false)
     assert.equal(result.error.code, 'invalid-request')
   })
+  await check('does not mark the current checkout as blocked when cwd is a subdirectory', async () => {
+    const sub = join(repo, 'nested')
+    await mkdir(sub, { recursive: true })
+    await writeFile(join(sub, 'inside.txt'), 'x\n', 'utf8')
+    await run('git', ['-C', repo, 'add', '-A'])
+    await run('git', ['-C', repo, 'commit', '-m', 'nested'])
+    const subSession = await makeSession('session-git-sub', sub)
+    const subHarness = makeCtx({ sessions: [subSession] })
+    host.apply(subHarness.ctx)
+    const result = await callRoute(subHarness.routes, 'gitState', { sessionId: 'session-git-sub' })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    const currentBranch = result.value.branch
+    assert.ok(
+      !result.value.blockedBranches.some((item) => item.branch === currentBranch),
+      `the branch this checkout holds must not be blocked, got ${JSON.stringify(result.value.blockedBranches)}`
+    )
+    assert.ok(
+      result.value.branches.some((item) => item.name === currentBranch && item.note === undefined),
+      'the current branch must carry no "checked out elsewhere" note'
+    )
+  })
 
   console.log('\n== git init (plain directory) ==')
   const plainDir = join(sandbox, 'plain-project')

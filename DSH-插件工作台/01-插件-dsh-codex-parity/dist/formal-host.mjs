@@ -168,7 +168,6 @@ async function gitState(ctx, payload) {
       totals: { n: 0, add: 0, del: 0 }
     }
   }
-  const root = (await gitExec(cwd, ['rev-parse', '--show-toplevel'])).stdout.trim() || cwd
   const [branchOut, shaOut, refsOut, statusOut, numstatOut, wtOut] = await Promise.all([
     gitExec(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
     gitExec(cwd, ['rev-parse', '--short', 'HEAD']),
@@ -182,13 +181,16 @@ async function gitState(ctx, payload) {
   const headRef = branchOut.ok ? branchOut.stdout.trim() : 'HEAD'
   const sha = shaOut.ok ? shaOut.stdout.trim() : ''
   const detached = headRef === 'HEAD'
-  const current = worktrees.find((item) => resolve(item.path) === resolve(root)) ?? null
-  const owner = current === null ? [] : worktrees.filter((item) => resolve(item.path) !== resolve(current.path) && item.branch !== null)
+  // Worktrees other than this checkout; their branches cannot be switched to here.
+  // Compare against the repository top level: `cwd` may be a subdirectory while
+  // `git worktree list` always reports the checkout root.
+  const root = (await gitExec(cwd, ['rev-parse', '--show-toplevel'])).stdout.trim() || cwd
+  const elsewhere = worktrees.filter((item) => item.branch !== null && resolve(item.path) !== resolve(root))
   const branches = []
   for (const name of refsOut.stdout.split('\n')) {
     const trimmed = name.trim()
     if (trimmed === '') continue
-    const holder = worktrees.find((item) => item.branch === trimmed && resolve(item.path) !== resolve(cwd))
+    const holder = elsewhere.find((item) => item.branch === trimmed)
     branches.push({
       name: trimmed,
       current: trimmed === headRef,
@@ -203,7 +205,7 @@ async function gitState(ctx, payload) {
     mainBranch: worktrees.length > 0 && worktrees[0].branch !== null ? worktrees[0].branch : headRef,
     detachedSha: sha,
     branches,
-    blockedBranches: owner.map((item) => ({ branch: item.branch, path: item.path })),
+    blockedBranches: elsewhere.map((item) => ({ branch: item.branch, path: item.path })),
     totals
   }
 }
@@ -254,7 +256,7 @@ function assertBranchName(value) {
 async function gitBranchSwitch(ctx, payload) {
   const sessionId = assertSafeId(payload?.sessionId, 'sessionId')
   const branch = assertBranchName(payload?.branch)
-  const { cwd } = await requireRepo(ctx, sessionId)
+  const cwd = await requireRepo(ctx, sessionId)
   const wt = await gitExec(cwd, ['worktree', 'list', '--porcelain'])
   const holder = parseWorktrees(wt.stdout).find((item) => item.branch === branch && resolve(item.path) !== resolve(cwd))
   if (holder !== undefined) throw new RpcError('branch-in-use', `分支已在 ${holder.path} 检出`)
@@ -267,7 +269,7 @@ async function gitBranchCreate(ctx, payload) {
   const sessionId = assertSafeId(payload?.sessionId, 'sessionId')
   const name = assertBranchName(payload?.name)
   const base = assertBranchName(payload?.base)
-  const { cwd } = await requireRepo(ctx, sessionId)
+  const cwd = await requireRepo(ctx, sessionId)
   const out = await gitExec(cwd, ['switch', '-c', name, base])
   if (!out.ok) throw new RpcError('git-failed', out.stderr.trim() || `create ${name} failed`)
   return gitState(ctx, { sessionId })
@@ -278,7 +280,7 @@ async function gitCommit(ctx, payload) {
   const sessionId = assertSafeId(payload?.sessionId, 'sessionId')
   const message = typeof payload?.message === 'string' ? payload.message.trim() : ''
   if (message === '') throw new RpcError('invalid-request', 'message must contain non-whitespace content')
-  const { cwd } = await requireRepo(ctx, sessionId)
+  const cwd = await requireRepo(ctx, sessionId)
   const add = await gitExec(cwd, ['add', '-A'])
   if (!add.ok) throw new RpcError('git-failed', add.stderr.trim() || 'git add -A failed')
   const commit = await gitExec(cwd, ['commit', '-m', message])
@@ -289,7 +291,7 @@ async function gitCommit(ctx, payload) {
 /** `gitPush` — push the current branch; refuses to guess an upstream. */
 async function gitPush(ctx, payload) {
   const sessionId = assertSafeId(payload?.sessionId, 'sessionId')
-  const { cwd } = await requireRepo(ctx, sessionId)
+  const cwd = await requireRepo(ctx, sessionId)
   const upstream = await gitExec(cwd, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
   if (!upstream.ok) {
     throw new RpcError('no-upstream', '当前分支没有 upstream；请先手动执行 git push -u <remote> <branch>')
