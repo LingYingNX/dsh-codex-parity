@@ -21,7 +21,7 @@ $DshTestHome = 'E:\dsh-test-home'
 
 # --- the daily-driver app and its bundled Harness bootstrap -----------------
 # Resolved from the install path so an app update cannot leave this stale.
-$DshTestApp = 'D:\DeepSeek\DSH Desktop\DSH Desktop.exe'
+$DshTestApp = 'D:\DeepSeek\DSH NEXT\DSH NEXT.exe'
 $DshTestCli = Join-Path (Split-Path -Parent $DshTestApp) 'resources\app\node_modules\@deepseek-ai\dsh\lib\bin.js'
 
 if (-not (Test-Path -LiteralPath $DshTestApp)) {

@@ -2,7 +2,7 @@
   启动-测试实例.ps1 — launch the NEW DeepSeek Harness app with its own
   isolated DSH home, fully separate from the daily-driver app.
 
-  The daily-driver app (DSH Desktop) keeps using the default ~/.dsh and is
+  The daily-driver app (DSH NEXT) keeps using the default ~/.dsh and is
   not affected by this script.
 
   Right-click → "Run with PowerShell", or:
@@ -19,9 +19,9 @@ $ErrorActionPreference = 'Stop'
 $DshTestHome = 'E:\dsh-test-home'
 
 # --- the daily-driver app ---------------------------------------------------
-# DSH Desktop takes a per-user single-instance lock, so this cannot run beside
+# DSH NEXT takes a per-user single-instance lock, so this cannot run beside
 # the daily instance. Fully quit it first; or use .\dsh-test.ps1 for a CLI host.
-$DshTestExe = 'D:\DeepSeek\DSH Desktop\DSH Desktop.exe'
+$DshTestExe = 'D:\DeepSeek\DSH NEXT\DSH NEXT.exe'
 
 if (-not (Test-Path -LiteralPath $DshTestExe)) {
   Write-Host '[ERROR] executable not found:' -ForegroundColor Red
@@ -31,11 +31,11 @@ if (-not (Test-Path -LiteralPath $DshTestExe)) {
   exit 1
 }
 
-# DSH Desktop takes a per-user single-instance lock: launching it while the
+# DSH NEXT takes a per-user single-instance lock: launching it while the
 # daily instance runs only focuses that window and silently ignores DSH_HOME.
-$DshTestRunning = @(Get-Process -Name 'DSH Desktop' -ErrorAction SilentlyContinue)
+$DshTestRunning = @(Get-Process -Name 'DSH NEXT' -ErrorAction SilentlyContinue)
 if ($DshTestRunning.Count -gt 0) {
-  Write-Host '[ERROR] DSH Desktop is already running - fully quit it first.' -ForegroundColor Red
+  Write-Host '[ERROR] DSH NEXT is already running - fully quit it first.' -ForegroundColor Red
   Write-Host '        A second launch would reuse that instance and ignore DSH_HOME.'
   Write-Host '        For a headless isolated host instead, run:'
   Write-Host '          .\dsh-test.ps1 --profile desktop --no-open --port 4380'
