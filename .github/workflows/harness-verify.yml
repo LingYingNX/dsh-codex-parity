@@ -22,15 +22,20 @@ jobs:
   plugin-tests:
     name: Plugin offline tests
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin:
+          - DSH-插件工作台/01-插件-dsh-codex-parity
+          - DSH-插件工作台/04-插件-dsh-codex-typography
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      # package.test.mjs 校验 release/*.tgz 与工作区拷贝的一致性，
-      # 所以必须先重新打包，再用打包后的归档跑测试。
-      - name: Repack, then run the 104 offline assertions
-        working-directory: DSH-插件工作台/01-插件-dsh-codex-parity
+      # Both plugins verify their packed archive in tests/package.test.mjs.
+      - name: Repack and test ${{ matrix.plugin }}
+        working-directory: ${{ matrix.plugin }}
         run: |
           node scripts/pack.mjs
           npm test
