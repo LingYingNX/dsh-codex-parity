@@ -75,6 +75,17 @@ check('handles a rename by folding the destination path counts', () => {
   const stats = parseStatus('## main\nR  old.txt -> new.txt\n', '4\t2\tnew.txt\n')
   assert.deepEqual(stats, [{ add: 4, del: 2 }])
 })
+check('handles NUL-safe rename counts and supplied untracked additions', () => {
+  const stats = parseStatus(
+    'R  new name.txt\0old name.txt\0?? added name.txt\0',
+    '2\t1\t\0old name.txt\0new name.txt\0',
+    new Map([['added name.txt', { add: 3, del: 0 }]])
+  )
+  assert.deepEqual(stats, [
+    { add: 2, del: 1 },
+    { add: 3, del: 0 }
+  ])
+})
 
 console.log(`\n${passed} passed, ${failed} failed\n`)
 process.exit(failed === 0 ? 0 : 1)

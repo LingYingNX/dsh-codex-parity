@@ -11,9 +11,9 @@
 
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
@@ -115,6 +115,14 @@ async function makeSession(id, cwd) {
   return { id, title: `标题 ${id}`, cwd, createdAt: 1_700_000_000_000 }
 }
 
+async function gitRefOrNull(gitDir, ref) {
+  try {
+    return (await run('git', [`--git-dir=${gitDir}`, 'rev-parse', '--verify', ref])).stdout.trim()
+  } catch {
+    return null
+  }
+}
+
 const sandbox = await mkdtemp(join(tmpdir(), 'codex-parity-int-'))
 try {
   const repo = join(sandbox, 'git-repo')
@@ -181,6 +189,18 @@ try {
     assert.equal(result.value.isRepo, true)
     assert.equal(result.value.branch, 'main')
     assert.equal(result.value.totals.n, 0)
+    assert.equal(result.value.hasRemote, false)
+    assert.equal(result.value.hasUpstream, false)
+    assert.equal(result.value.ahead, 0)
+    assert.equal(result.value.detailVersion, 1)
+    assert.equal(typeof result.value.generatedAt, 'number')
+    assert.equal(result.value.project.name, basename(repo))
+    assert.equal(result.value.project.root, repo.replace(/\\/g, '/'))
+    assert.equal(result.value.project.cwd, repo.replace(/\\/g, '/'))
+    assert.equal(result.value.project.relativeCwd, '')
+    assert.deepEqual(result.value.files, [])
+    assert.equal(result.value.detail.filesIncluded, true)
+    assert.equal(result.value.detail.totalFiles, 0)
   })
   await check('rejects an empty commit message', async () => {
     const result = await callRoute(harness.routes, 'gitCommit', { sessionId: 'session-git-1', message: '   ' })
@@ -189,7 +209,34 @@ try {
   })
   await check('commits every dirty file and refreshes state', async () => {
     await writeFile(join(repo, 'file.txt'), 'hello world\n', 'utf8')
-    await writeFile(join(repo, 'added.txt'), 'new\n', 'utf8')
+    await writeFile(join(repo, 'added 中文.txt'), 'new one\nnew two\n', 'utf8')
+    await run('git', ['-C', repo, 'add', '--', 'added 中文.txt'])
+    const before = await callRoute(harness.routes, 'gitState', { sessionId: 'session-git-1' })
+    assert.equal(before.ok, true, before.ok ? '' : before.error.message)
+    assert.deepEqual(before.value.totals, { n: 2, add: 3, del: 1 })
+    assert.deepEqual(before.value.counts, { total: 2, staged: 1, unstaged: 1 })
+    const modified = before.value.files.find((file) => file.path === 'file.txt')
+    assert.deepEqual(modified, {
+      path: 'file.txt',
+      oldPath: null,
+      status: 'modified',
+      code: ' M',
+      index: ' ',
+      worktree: 'M',
+      staged: false,
+      unstaged: true,
+      add: 1,
+      del: 1,
+      binary: false
+    })
+    const added = before.value.files.find((file) => file.path === 'added 中文.txt')
+    assert.equal(added.status, 'added')
+    assert.equal(added.code, 'A ')
+    assert.equal(added.staged, true)
+    assert.equal(added.unstaged, false)
+    assert.equal(added.add, 2)
+    assert.equal(added.del, 0)
+    assert.equal(added.binary, false)
     const result = await callRoute(harness.routes, 'gitCommit', { sessionId: 'session-git-1', message: 'update' })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.equal(result.value.totals.n, 0)
@@ -206,6 +253,8 @@ try {
     const result = await callRoute(harness.routes, 'gitState', { sessionId: 'session-git-1' })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.equal(result.value.hasRemote, true, 'adding a remote has to show up as hasRemote')
+    assert.equal(result.value.hasUpstream, false, 'a remote alone is not an upstream')
+    assert.equal(result.value.ahead, 0)
     const names = result.value.branches.map((item) => item.name)
     assert.ok(names.includes('topic/login'), `slashed local branch must be listed, got ${names.join(', ')}`)
     assert.ok(!names.some((name) => name.startsWith('origin/')), `remote aliases must be hidden, got ${names.join(', ')}`)
@@ -221,8 +270,73 @@ try {
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.equal(result.value.branch, 'next')
   })
+  await check('does not interpret a missing branch as a dirty same-named path', async () => {
+    await writeFile(join(repo, 'guard'), 'indexed\n', 'utf8')
+    await run('git', ['-C', repo, 'add', '-A'])
+    await run('git', ['-C', repo, 'commit', '-m', 'add guard path'])
+    await writeFile(join(repo, 'guard'), 'uncommitted\n', 'utf8')
+    const result = await callRoute(harness.routes, 'gitBranchSwitch', { sessionId: 'session-git-1', branch: 'guard' })
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'git-failed')
+    assert.equal(await readFile(join(repo, 'guard'), 'utf8'), 'uncommitted\n')
+    const content = (await run('git', ['-C', repo, 'diff', '--', 'guard'])).stdout
+    assert.match(content, /\+uncommitted/)
+    await run('git', ['-C', repo, 'checkout', '--', 'guard'])
+  })
+  await check('accepts Unicode branch names as both new branches and bases', async () => {
+    const created = await callRoute(harness.routes, 'gitBranchCreate', {
+      sessionId: 'session-git-1',
+      name: '功能/登录',
+      base: 'main'
+    })
+    assert.equal(created.ok, true, created.ok ? '' : created.error.message)
+    assert.equal(created.value.branch, '功能/登录')
+    const nested = await callRoute(harness.routes, 'gitBranchCreate', {
+      sessionId: 'session-git-1',
+      name: '功能/标题',
+      base: '功能/登录'
+    })
+    assert.equal(nested.ok, true, nested.ok ? '' : nested.error.message)
+    assert.equal(nested.value.branch, '功能/标题')
+    assert.ok(nested.value.branches.some((item) => item.name === '功能/登录'))
+  })
+  await check('accepts full and short commit ids as branch bases', async () => {
+    await run('git', ['-C', repo, 'checkout', '--detach'])
+    const fullSha = (await run('git', ['-C', repo, 'rev-parse', 'HEAD'])).stdout.trim()
+    const shortSha = (await run('git', ['-C', repo, 'rev-parse', '--short', 'HEAD'])).stdout.trim()
+    const fromFull = await callRoute(harness.routes, 'gitBranchCreate', {
+      sessionId: 'session-git-1',
+      name: 'detached/full',
+      base: fullSha
+    })
+    assert.equal(fromFull.ok, true, fromFull.ok ? '' : fromFull.error.message)
+    assert.equal(fromFull.value.detachedSha, fullSha.slice(0, fromFull.value.detachedSha.length))
+    const fromShort = await callRoute(harness.routes, 'gitBranchCreate', {
+      sessionId: 'session-git-1',
+      name: 'detached/short',
+      base: shortSha
+    })
+    assert.equal(fromShort.ok, true, fromShort.ok ? '' : fromShort.error.message)
+    assert.equal(fromShort.value.detachedSha, fullSha.slice(0, fromShort.value.detachedSha.length))
+    const injected = await callRoute(harness.routes, 'gitBranchCreate', {
+      sessionId: 'session-git-1',
+      name: 'invalid/base',
+      base: '--help'
+    })
+    assert.equal(injected.ok, false)
+    assert.equal(injected.error.code, 'invalid-request')
+  })
   await check('rejects an invalid branch name', async () => {
     const result = await callRoute(harness.routes, 'gitBranchCreate', { sessionId: 'session-git-1', name: 'bad..name', base: 'main' })
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'invalid-request')
+  })
+  await check('rejects reflog syntax instead of resolving another branch', async () => {
+    const result = await callRoute(harness.routes, 'gitBranchCreate', {
+      sessionId: 'session-git-1',
+      name: '@{-1}',
+      base: 'main'
+    })
     assert.equal(result.ok, false)
     assert.equal(result.error.code, 'invalid-request')
   })
@@ -246,6 +360,262 @@ try {
       result.value.branches.some((item) => item.name === currentBranch && item.note === undefined),
       'the current branch must carry no "checked out elsewhere" note'
     )
+    const switched = await callRoute(subHarness.routes, 'gitBranchSwitch', {
+      sessionId: 'session-git-sub',
+      branch: currentBranch
+    })
+    assert.equal(switched.ok, true, switched.ok ? '' : switched.error.message)
+    assert.equal(switched.value.branch, currentBranch)
+  })
+
+  console.log('\n== status accounting ==')
+  const statsRepo = join(sandbox, 'stats-repo')
+  await run('git', ['init', '--initial-branch=main', statsRepo])
+  await run('git', ['-C', statsRepo, 'config', 'user.email', 'test@example.com'])
+  await run('git', ['-C', statsRepo, 'config', 'user.name', 'Test'])
+  const originalLines = Array.from({ length: 10 }, (_, index) => `line ${index}\n`).join('')
+  await writeFile(join(statsRepo, '重命名 前.txt'), originalLines, 'utf8')
+  await run('git', ['-C', statsRepo, 'add', '-A'])
+  await run('git', ['-C', statsRepo, 'commit', '-m', 'rename source'])
+  const statsHarness = makeCtx({ sessions: [await makeSession('session-stats', statsRepo)] })
+  host.apply(statsHarness.ctx)
+  await check('maps a modified staged rename to its new path and exact line counts', async () => {
+    await run('git', ['-C', statsRepo, 'mv', '重命名 前.txt', '重命名 后.txt'])
+    await writeFile(join(statsRepo, '重命名 后.txt'), `${originalLines}line 10\n`, 'utf8')
+    await run('git', ['-C', statsRepo, 'add', '-A'])
+    const result = await callRoute(statsHarness.routes, 'gitState', { sessionId: 'session-stats' })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.deepEqual(result.value.totals, { n: 1, add: 1, del: 0 })
+    assert.equal(result.value.files.length, 1)
+    assert.deepEqual(result.value.files[0], {
+      path: '重命名 后.txt',
+      oldPath: '重命名 前.txt',
+      status: 'renamed',
+      code: 'R ',
+      index: 'R',
+      worktree: ' ',
+      staged: true,
+      unstaged: false,
+      add: 1,
+      del: 0,
+      binary: false
+    })
+  })
+  await check('marks binary additions without inventing line counts', async () => {
+    await writeFile(join(statsRepo, 'binary.dat'), Buffer.from([0, 1, 2, 3]))
+    await run('git', ['-C', statsRepo, 'add', '--', 'binary.dat'])
+    const result = await callRoute(statsHarness.routes, 'gitState', { sessionId: 'session-stats' })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.deepEqual(result.value.totals, { n: 2, add: 1, del: 0 })
+    const binary = result.value.files.find((file) => file.path === 'binary.dat')
+    assert.equal(binary.status, 'added')
+    assert.equal(binary.binary, true)
+    assert.equal(binary.add, 0)
+    assert.equal(binary.del, 0)
+  })
+  await check('reports a failed git status instead of showing a clean tree', async () => {
+    const previousIndex = process.env.GIT_INDEX_FILE
+    process.env.GIT_INDEX_FILE = statsRepo
+    let result
+    try {
+      result = await callRoute(statsHarness.routes, 'gitState', { sessionId: 'session-stats' })
+    } finally {
+      if (previousIndex === undefined) delete process.env.GIT_INDEX_FILE
+      else process.env.GIT_INDEX_FILE = previousIndex
+    }
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'git-failed')
+    assert.match(result.error.message, /index/i)
+  })
+
+  const reservedRepo = join(sandbox, 'reserved-path-repo')
+  await run('git', ['init', '--initial-branch=main', reservedRepo])
+  await run('git', ['-C', reservedRepo, 'config', 'user.email', 'test@example.com'])
+  await run('git', ['-C', reservedRepo, 'config', 'user.name', 'Test'])
+  await writeFile(join(reservedRepo, 'tracked.txt'), 'base\n', 'utf8')
+  await run('git', ['-C', reservedRepo, 'add', '-A'])
+  await run('git', ['-C', reservedRepo, 'commit', '-m', 'base'])
+  await writeFile(join(reservedRepo, 'normal-untracked.txt'), 'one\ntwo\n', 'utf8')
+  const reservedPath = `\\\\?\\${join(reservedRepo, 'nul')}`
+  if (process.platform === 'win32') await writeFile(reservedPath, 'reserved\n', 'utf8')
+  const reservedHarness = makeCtx({
+    sessions: [await makeSession('session-reserved-path', reservedRepo)]
+  })
+  host.apply(reservedHarness.ctx)
+  await check('keeps state readable when an untracked Windows device name cannot be indexed', async () => {
+    if (process.platform !== 'win32') return
+    try {
+      const result = await callRoute(reservedHarness.routes, 'gitState', {
+        sessionId: 'session-reserved-path'
+      })
+      assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+      assert.equal(result.value.branch, 'main')
+      assert.deepEqual(result.value.totals, { n: 2, add: 2, del: 0 })
+      const normal = result.value.files.find((file) => file.path === 'normal-untracked.txt')
+      assert.equal(normal.add, 2)
+      const reserved = result.value.files.find((file) => file.path === 'nul')
+      assert.deepEqual(
+        { add: reserved.add, del: reserved.del, status: reserved.status },
+        { add: 0, del: 0, status: 'untracked' }
+      )
+    } finally {
+      await unlink(reservedPath)
+    }
+  })
+
+  const cwdRepo = join(sandbox, 'cwd-stats-repo')
+  await run('git', ['init', '--initial-branch=main', cwdRepo])
+  await run('git', ['-C', cwdRepo, 'config', 'user.email', 'test@example.com'])
+  await run('git', ['-C', cwdRepo, 'config', 'user.name', 'Test'])
+  await run('git', ['-C', cwdRepo, 'config', 'status.relativePaths', 'true'])
+  await mkdir(join(cwdRepo, 'nested'))
+  await writeFile(join(cwdRepo, 'root tracked.txt'), 'tracked\n', 'utf8')
+  await run('git', ['-C', cwdRepo, 'add', '-A'])
+  await run('git', ['-C', cwdRepo, 'commit', '-m', 'tracked root'])
+  await writeFile(join(cwdRepo, 'root untracked.txt'), 'root\n', 'utf8')
+  await writeFile(join(cwdRepo, 'nested', 'sub untracked.txt'), 'one\ntwo\n', 'utf8')
+  const cwdHarness = makeCtx({ sessions: [await makeSession('session-cwd-stats', join(cwdRepo, 'nested'))] })
+  host.apply(cwdHarness.ctx)
+  await check('counts untracked paths from both cwd and repository root when cwd is nested', async () => {
+    const result = await callRoute(cwdHarness.routes, 'gitState', { sessionId: 'session-cwd-stats' })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.deepEqual(result.value.totals, { n: 2, add: 3, del: 0 })
+    assert.equal(result.value.project.name, basename(cwdRepo))
+    assert.equal(result.value.project.root, cwdRepo.replace(/\\/g, '/'))
+    assert.equal(result.value.project.relativeCwd, 'nested')
+    assert.deepEqual(
+      result.value.files
+        .map((file) => [file.path, file.status, file.add])
+        .sort((left, right) => left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0),
+      [
+        ['nested/sub untracked.txt', 'untracked', 2],
+        ['root untracked.txt', 'untracked', 1]
+      ]
+    )
+  })
+
+  const manyRepo = join(sandbox, 'many-untracked-repo')
+  await run('git', ['init', '--initial-branch=main', manyRepo])
+  await run('git', ['-C', manyRepo, 'config', 'user.email', 'test@example.com'])
+  await run('git', ['-C', manyRepo, 'config', 'user.name', 'Test'])
+  await writeFile(join(manyRepo, 'tracked.txt'), 'base\n', 'utf8')
+  await run('git', ['-C', manyRepo, 'add', '-A'])
+  await run('git', ['-C', manyRepo, 'commit', '-m', 'base'])
+  for (let index = 0; index < 32; index += 1) {
+    await writeFile(join(manyRepo, `new ${index}.txt`), 'one\ntwo\n', 'utf8')
+  }
+  const manyHarness = makeCtx({ sessions: [await makeSession('session-many-untracked', manyRepo)] })
+  host.apply(manyHarness.ctx)
+  await check('counts a multi-file untracked set in one state request', async () => {
+    const summary = await callRoute(manyHarness.routes, 'gitState', {
+      sessionId: 'session-many-untracked',
+      includeFiles: false,
+      fileLimit: 5
+    })
+    assert.equal(summary.ok, true, summary.ok ? '' : summary.error.message)
+    assert.deepEqual(summary.value.totals, { n: 32, add: 64, del: 0 })
+    assert.deepEqual(summary.value.files, [])
+    assert.deepEqual(summary.value.detail, {
+      filesIncluded: false,
+      fileLimit: 5,
+      totalFiles: 32,
+      returnedFiles: 0,
+      truncated: false,
+      omittedFiles: 32
+    })
+    const result = await callRoute(manyHarness.routes, 'gitState', {
+      sessionId: 'session-many-untracked',
+      fileLimit: 5
+    })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.deepEqual(result.value.totals, { n: 32, add: 64, del: 0 })
+    assert.equal(result.value.files.length, 5)
+    assert.deepEqual(result.value.detail, {
+      filesIncluded: true,
+      fileLimit: 5,
+      totalFiles: 32,
+      returnedFiles: 5,
+      truncated: true,
+      omittedFiles: 27
+    })
+  })
+
+  const unbornRepo = join(sandbox, 'unborn-repo')
+  await run('git', ['init', '--initial-branch=main', unbornRepo])
+  await run('git', ['-C', unbornRepo, 'config', 'user.email', 'test@example.com'])
+  await run('git', ['-C', unbornRepo, 'config', 'user.name', 'Test'])
+  await writeFile(join(unbornRepo, 'staged.txt'), 'one\ntwo\nthree\nfour\n', 'utf8')
+  await run('git', ['-C', unbornRepo, 'add', 'staged.txt'])
+  await writeFile(join(unbornRepo, 'untracked.txt'), 'one\ntwo\nthree\n', 'utf8')
+  const unbornHarness = makeCtx({ sessions: [await makeSession('session-unborn-stats', unbornRepo)] })
+  host.apply(unbornHarness.ctx)
+  await check('counts staged and untracked additions before the first commit', async () => {
+    const result = await callRoute(unbornHarness.routes, 'gitState', { sessionId: 'session-unborn-stats' })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.deepEqual(result.value.totals, { n: 2, add: 7, del: 0 })
+    assert.deepEqual(result.value.counts, { total: 2, staged: 1, unstaged: 1 })
+    assert.deepEqual(
+      result.value.files.map((file) => [file.path, file.status, file.staged, file.add]),
+      [
+        ['staged.txt', 'added', true, 4],
+        ['untracked.txt', 'untracked', false, 3]
+      ]
+    )
+  })
+
+  console.log('\n== explicit upstream push ==')
+  const pushRepo = join(sandbox, 'push-repo')
+  const pushOrigin = join(sandbox, 'push-origin.git')
+  const pushDecoy = join(sandbox, 'push-decoy.git')
+  await run('git', ['init', '--bare', pushOrigin])
+  await run('git', ['init', '--bare', pushDecoy])
+  await run('git', ['init', '--initial-branch=main', pushRepo])
+  await run('git', ['-C', pushRepo, 'config', 'user.email', 'test@example.com'])
+  await run('git', ['-C', pushRepo, 'config', 'user.name', 'Test'])
+  await writeFile(join(pushRepo, 'base.txt'), 'base\n', 'utf8')
+  await run('git', ['-C', pushRepo, 'add', '-A'])
+  await run('git', ['-C', pushRepo, 'commit', '-m', 'base'])
+  await run('git', ['-C', pushRepo, 'remote', 'add', 'origin', pushOrigin])
+  await run('git', ['-C', pushRepo, 'remote', 'add', 'decoy', pushDecoy])
+  await run('git', ['-C', pushRepo, 'push', 'origin', 'main:main'])
+  await run('git', ['-C', pushRepo, 'branch', '--set-upstream-to=origin/main', 'main'])
+  await run('git', ['-C', pushRepo, 'branch', 'other'])
+  await run('git', ['-C', pushRepo, 'push', 'origin', 'other:other'])
+  const initialOther = await gitRefOrNull(pushOrigin, 'refs/heads/other')
+  await run('git', ['-C', pushRepo, 'switch', 'other'])
+  await writeFile(join(pushRepo, 'other.txt'), 'other update\n', 'utf8')
+  await run('git', ['-C', pushRepo, 'add', '-A'])
+  await run('git', ['-C', pushRepo, 'commit', '-m', 'other update'])
+  await run('git', ['-C', pushRepo, 'switch', 'main'])
+  await writeFile(join(pushRepo, 'main.txt'), 'main update\n', 'utf8')
+  await run('git', ['-C', pushRepo, 'add', '-A'])
+  await run('git', ['-C', pushRepo, 'commit', '-m', 'main update'])
+  await run('git', ['-C', pushRepo, 'tag', 'pushed-tag'])
+  await run('git', ['-C', pushRepo, 'config', 'push.default', 'matching'])
+  await run('git', ['-C', pushRepo, 'config', 'push.followTags', 'true'])
+  await run('git', ['-C', pushRepo, 'config', 'remote.pushDefault', 'decoy'])
+  const pushHarness = makeCtx({ sessions: [await makeSession('session-push', pushRepo)] })
+  host.apply(pushHarness.ctx)
+  await check('pushes only the current branch to its configured upstream', async () => {
+    const localMain = (await run('git', ['-C', pushRepo, 'rev-parse', 'HEAD'])).stdout.trim()
+    const before = await callRoute(pushHarness.routes, 'gitState', { sessionId: 'session-push' })
+    assert.equal(before.ok, true, before.ok ? '' : before.error.message)
+    assert.equal(before.value.hasRemote, true)
+    assert.equal(before.value.hasUpstream, true)
+    assert.equal(before.value.ahead, 1)
+    const result = await callRoute(pushHarness.routes, 'gitPush', { sessionId: 'session-push' })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.equal(await gitRefOrNull(pushOrigin, 'refs/heads/main'), localMain)
+    assert.equal(await gitRefOrNull(pushOrigin, 'refs/heads/other'), initialOther)
+    assert.equal(await gitRefOrNull(pushOrigin, 'refs/tags/pushed-tag'), null)
+    assert.equal(await gitRefOrNull(pushDecoy, 'refs/heads/main'), null)
+    assert.equal(await gitRefOrNull(pushDecoy, 'refs/tags/pushed-tag'), null)
+    assert.equal((await run('git', ['-C', pushRepo, 'config', '--get', 'push.default'])).stdout.trim(), 'matching')
+    assert.equal((await run('git', ['-C', pushRepo, 'config', '--get', 'push.followTags'])).stdout.trim(), 'true')
+    assert.equal((await run('git', ['-C', pushRepo, 'config', '--get', 'remote.pushDefault'])).stdout.trim(), 'decoy')
+    const after = await callRoute(pushHarness.routes, 'gitState', { sessionId: 'session-push' })
+    assert.equal(after.ok, true, after.ok ? '' : after.error.message)
+    assert.equal(after.value.ahead, 0)
   })
 
   console.log('\n== git init (plain directory) ==')
@@ -258,6 +628,13 @@ try {
     assert.equal(before.ok, true, before.ok ? '' : before.error.message)
     assert.equal(before.value.isRepo, false)
     assert.equal(before.value.state, 'no-repo')
+    assert.equal(before.value.project.name, basename(plainDir))
+    assert.equal(before.value.project.root, null)
+    assert.equal(before.value.project.relativeCwd, '')
+    assert.equal(before.value.hasUpstream, false)
+    assert.equal(before.value.ahead, 0)
+    assert.deepEqual(before.value.files, [])
+    assert.equal(before.value.detail.totalFiles, 0)
     const init = await callRoute(plainHarness.routes, 'gitInit', { sessionId: 'session-plain-1' })
     assert.equal(init.ok, true, init.ok ? '' : init.error.message)
     assert.equal(init.value.isRepo, true)
@@ -304,6 +681,20 @@ try {
   await check('an unregistered non-Git method has no route at all', async () => {
     assert.equal(harness.routes.has('/api/trashSession'), false)
     assert.equal(harness.routes.has('/api/forkAt'), false)
+  })
+  await check('validates detailed-state options before reading the repository', async () => {
+    const badBoolean = await callRoute(harness.routes, 'gitState', {
+      sessionId: 'session-git-1',
+      includeFiles: 'yes'
+    })
+    assert.equal(badBoolean.ok, false)
+    assert.equal(badBoolean.error.code, 'invalid-request')
+    const badLimit = await callRoute(harness.routes, 'gitState', {
+      sessionId: 'session-git-1',
+      fileLimit: 501
+    })
+    assert.equal(badLimit.ok, false)
+    assert.equal(badLimit.error.code, 'invalid-request')
   })
   await check('a registered route never throws, it returns a coded envelope', async () => {
     const result = await callRoute(harness.routes, 'gitState', { sessionId: '../evil' })

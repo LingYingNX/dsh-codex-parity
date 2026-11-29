@@ -18,6 +18,7 @@
 
     var RPC_CHANNEL = '/codex-parity'
     var LOG = '[dsh-codex-parity]'
+    var SESSION_SCOPE = '[data-conversation-session],[data-session-id]'
     // The header's right-aligned session utilities, ordered ascending. The shell's
     // own workspace pill (open-in-app) sits at -10, so a smaller order puts the Git
     // button immediately to its left.
@@ -89,7 +90,54 @@
       '.dcp-git-btn2[data-primary="1"]:hover{background:#A5CE4E}',
       '.dcp-git-x{width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:#8A9094;font-size:12.6px;line-height:1;cursor:pointer}',
       '.dcp-git-x:hover{background:#E8ECE9;color:#15181A}',
-      '.dcp-git-brow[data-disabled="1"] .dcp-git-bname{color:#9AA0A3}'
+      '.dcp-git-brow[data-disabled="1"] .dcp-git-bname{color:#9AA0A3}',
+      '.dcp-git-menu{box-sizing:border-box;display:block;width:min(200px,calc(100vw - 20px));padding:0;border:0;background:transparent;box-shadow:none;color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-actions,.dcp-git-changes,.dcp-git-pop{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:14px;background:var(--dsw-alias-bg-elevated,#24272d);box-shadow:0 12px 32px #0003;color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-actions{padding:6px 0 0;border:0;border-top:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:0;box-shadow:none;background:transparent}',
+      '.dcp-git-changes{min-width:0;padding:10px;max-height:min(65vh,480px);overflow:auto}',
+      '.dcp-git-summary{border-color:var(--dsw-alias-border-l2,#42454c);color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-heading{color:var(--dsw-alias-label-secondary,#a7a8ae);font-size:12px;margin:0 0 10px}',
+      '.dcp-git-project{display:flex;gap:8px;align-items:center;padding:7px;border-radius:6px;background:var(--dsw-alias-bg-hover,rgba(128,128,128,.15));font-size:13.2px}',
+      '.dcp-git-project-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dcp-git-files-title{margin:16px 6px 7px;color:var(--dsw-alias-label-secondary,#a7a8ae);font-size:12px}',
+      '.dcp-git-file{display:flex;gap:7px;align-items:center;padding:5px 6px;font-size:12px}',
+      '.dcp-git-file-path{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dcp-git-file-status{flex:none;color:var(--dsw-alias-label-secondary,#aaa)}',
+      '.dcp-git-item,.dcp-git-bname{color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-item:hover:not(:disabled),.dcp-git-brow:hover{background:var(--dsw-alias-bg-hover,rgba(128,128,128,.15))}',
+      '.dcp-git-pop{width:min(290px,calc(100vw - 20px));padding:8px}',
+      '@media(max-width:480px){.dcp-git-changes{max-height:60vh}}',
+      '.dcp-git-search{background:transparent;color:inherit;border-color:var(--dsw-alias-border-l2,#42454c)}',
+      '.dcp-git-search:focus{background:transparent;outline:2px solid var(--dsw-alias-label-secondary,#aaa)}',
+      '.dcp-git-create{margin-top:10px;border:0;border-top:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:0;background:transparent;color:inherit}',
+      '.dcp-git-brow[data-on="1"] .dcp-git-bname,.dcp-git-check{color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-item,.dcp-git-brow,.dcp-git-create{box-sizing:border-box}',
+      '.dcp-git-menu button:focus-visible,.dcp-git-pop button:focus-visible{outline:2px solid var(--dsw-alias-label-secondary,#aaa);outline-offset:-2px}',
+      '.dcp-git-menu,.dcp-git-pop{box-sizing:border-box;width:min(200px,calc(100vw - 20px));padding:0;border:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:12px;background:var(--dsw-alias-bg-elevated,#24272d);box-shadow:0 12px 32px #0003;font-family:inherit;font-size:13.2px;font-weight:400;overflow:hidden}',
+      '.dcp-git-menu{animation:dcp-menu-in .14s cubic-bezier(.2,.8,.2,1) both}',
+      '.dcp-git-pop{animation:dcp-pop-in .16s cubic-bezier(.2,.8,.2,1) both}',
+      '@keyframes dcp-menu-in{from{opacity:0;transform:translateY(-3px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}',
+      '@keyframes dcp-pop-in{from{opacity:0;transform:translateX(5px) scale(.985)}to{opacity:1;transform:translateX(0) scale(1)}}',
+      '@media(prefers-reduced-motion:reduce){.dcp-git-menu,.dcp-git-pop{animation:none}}',
+      '.dcp-git-changes{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}',
+      '.dcp-git-actions{padding:0}',
+      '.dcp-git-project{border-radius:0;padding:9px 10px}',
+      '.dcp-git-files-title{margin:0;padding:8px 10px 7px;border-top:1px solid var(--dsw-alias-border-l2,#42454c)}',
+      '.dcp-git-item{border-radius:0;padding:8px 10px;transition:background-color .12s ease,color .12s ease}',
+      '.dcp-git-brow{padding:8px 10px;border-radius:0;transition:background-color .12s ease,color .12s ease}',
+      '.dcp-git-search{width:calc(100% - 16px);margin:8px 8px 4px;padding:7px 9px;transition:border-color .12s ease,box-shadow .12s ease,background-color .12s ease}',
+      '.dcp-git-search:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-label-secondary,#aaa) 22%,transparent)}',
+      '.dcp-git-menu-title{padding:6px 10px 2px}',
+      '.dcp-git-list{margin:0;padding:0 0 6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}',
+      '.dcp-git-create{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:8px;background:var(--dsw-alias-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,#eee);font-size:13.2px;font-weight:400;transition:background-color .14s ease,border-color .14s ease,transform .14s ease}',
+      '.dcp-git-create:hover{background:var(--dsw-alias-bg-elevated,#2c2f36);border-color:var(--dsw-alias-label-secondary,#aaa)}',
+      '.dcp-git-create:active{transform:scale(.985)}',
+      '.dcp-git-create-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;background:var(--dsw-alias-bg-base,#1c1e23);color:var(--dsw-alias-label-primary,#eee);font-size:15.6px;line-height:1}',
+      '.dcp-git-item:active:not(:disabled),.dcp-git-brow:active:not(:disabled){opacity:.82}',
+      '.dcp-git-item,.dcp-git-bname,.dcp-git-search,.dcp-git-create,.dcp-git-project{font-size:13.2px;font-weight:400}',
+      '.dcp-git-hint,.dcp-git-bnote,.dcp-git-files-title,.dcp-git-menu-title,.dcp-git-counts{font-size:12px}',
+      '.dcp-git-dialog{box-sizing:border-box;width:min(300px,calc(100vw - 20px));font-family:inherit;font-weight:400}',
+      '.dcp-git-error{color:var(--dsw-alias-error,#d33);font-size:12px;overflow-wrap:anywhere}'
     ].join('')
 
     // The stylesheet's identity, in the two attributes the host ecosystem uses:
@@ -278,27 +326,52 @@
      * goes through the host's git RPCs.
      */
     var gitMenu = null
+    var gitMenuSurface = null
     var gitPop = null
     var gitDialog = null
     var gitStateData = null
     var gitBusy = false
+    var gitBinding = null
+    var gitRequestId = 0
+    var gitRefreshTimer = null
     var GIT_PANEL_WIDTH = 168
 
     /**
-     * The session the Git button belongs to: the one in the header's own
-     * conversation container, falling back to whichever session is on screen.
-     * Desktop builds expose the id as `data-conversation-session`; older ones
-     * used `data-session-id` on the frame.
+     * The session the Git button belongs to, read only from the header's own
+     * conversation container. Desktop builds expose the id as
+     * `data-conversation-session`; older ones used `data-session-id` on the frame.
+     * A global fallback is deliberately absent: after navigation it can select a
+     * different conversation for a command bound to the old button.
      */
-    function gitSessionId(anchor) {
-      if (typeof document === 'undefined') return null
-      var scoped = anchor && anchor.closest ? anchor.closest('[data-conversation-session]') : null
-      var id = scoped === null ? null : scoped.getAttribute('data-conversation-session') || scoped.getAttribute('data-session-id')
-      if (typeof id === 'string' && id !== '') return id
-      var node = document.querySelector('[data-conversation-session],[data-session-id]')
-      if (node === null) return null
-      id = node.getAttribute('data-conversation-session') || node.getAttribute('data-session-id')
-      return typeof id === 'string' && id !== '' ? id : null
+    function gitSessionBinding(anchor, sessionRef) {
+      if (typeof document === 'undefined' || anchor === null || anchor === undefined) return null
+      if (anchor.isConnected === false) return null
+      if (sessionRef && typeof sessionRef.current === 'string' && sessionRef.current !== '') {
+        return { anchor: anchor, sessionRef: sessionRef, sessionId: sessionRef.current }
+      }
+      var scoped = anchor.closest ? anchor.closest(SESSION_SCOPE) : null
+      if (scoped === null) return null
+      var id = scoped.getAttribute('data-conversation-session') || scoped.getAttribute('data-session-id')
+      if (typeof id !== 'string' || id === '') return null
+      return { anchor: anchor, scope: scoped, sessionId: id }
+    }
+
+    /**
+     * A bind stays valid only while its trigger is still attached to the same
+     * session subtree and has layout. Commands use the captured session id, so a
+     * newly visible conversation can never be picked up by a late fallback query.
+     */
+    function gitBindingActive(binding) {
+      if (binding === null || binding.anchor.isConnected === false) return false
+      if (binding.sessionRef) {
+        if (binding.sessionRef.current !== binding.sessionId) return false
+        return typeof binding.anchor.getClientRects !== 'function' || binding.anchor.getClientRects().length > 0
+      }
+      if (binding.anchor.closest && binding.anchor.closest(SESSION_SCOPE) !== binding.scope) return false
+      var currentId = binding.scope.getAttribute('data-conversation-session') || binding.scope.getAttribute('data-session-id')
+      if (currentId !== binding.sessionId) return false
+      if (typeof binding.anchor.getClientRects === 'function' && binding.anchor.getClientRects().length === 0) return false
+      return true
     }
 
     var GIT_ICONS = {
@@ -333,9 +406,27 @@
     }
 
     function closeGitSurface() {
+      gitRequestId += 1
+      if (gitRefreshTimer !== null) { globalThis.clearTimeout(gitRefreshTimer); gitRefreshTimer = null }
+      var active = typeof document !== 'undefined' ? document.activeElement : null
+      var restoreFocus = active && active.closest ? active.closest('.dcp-git-menu,.dcp-git-pop,.dcp-git-backdrop') : null
+      var restoreAnchor = gitMenu && gitMenu.__dcpAnchor ? gitMenu.__dcpAnchor : (gitBinding && gitBinding.anchor)
+      if (gitMenu !== null && gitMenu.__dcpCloseTimer) {
+        globalThis.clearTimeout(gitMenu.__dcpCloseTimer)
+        gitMenu.__dcpCloseTimer = null
+      }
+      if (gitPop !== null && gitPop.__dcpCloseTimer) {
+        globalThis.clearTimeout(gitPop.__dcpCloseTimer)
+        gitPop.__dcpCloseTimer = null
+      }
+      if (gitPop !== null && gitPop.__dcpFocusTimer) {
+        globalThis.clearTimeout(gitPop.__dcpFocusTimer)
+        gitPop.__dcpFocusTimer = null
+      }
       if (gitMenu !== null) {
         unmountNode(gitMenu)
         gitMenu = null
+        gitMenuSurface = null
       }
       if (gitPop !== null) {
         unmountNode(gitPop)
@@ -345,16 +436,18 @@
         unmountNode(gitDialog)
         gitDialog = null
       }
+      if (restoreFocus && restoreAnchor && restoreAnchor.isConnected !== false && typeof restoreAnchor.focus === 'function') {
+        restoreAnchor.focus()
+      }
     }
 
-    function gitRefresh(anchor) {
-      var sessionId = gitSessionId(anchor)
-      if (sessionId === null) return Promise.resolve(null)
-      return rpcCall('gitState', { sessionId: sessionId }).then(function (state) {
-        gitStateData = state
+    function gitRefresh(binding) {
+      if (!gitBindingActive(binding)) return Promise.resolve(null)
+      return rpcCall('gitState', { sessionId: binding.sessionId, includeFiles: false }).then(function (state) {
+        if (gitBinding === binding && gitBindingActive(binding)) gitStateData = state
         return state
       }).catch(function (error) {
-        showToast('Git 菜单：' + error.message, { tone: 'error' })
+        if (gitBindingActive(binding)) showToast('Git 菜单：' + error.message, { tone: 'error' })
         return null
       })
     }
@@ -364,22 +457,34 @@
      * the mutation and its refresh have settled — used to chain "commit, then
      * switch" without tripping the single-flight `gitBusy` guard.
      */
-    function gitAct(method, payload, message, anchor, after) {
-      if (gitBusy) return
-      var sessionId = gitSessionId(anchor)
-      if (sessionId === null) return
+    function gitAct(method, payload, message, anchor, after, onError) {
+      if (gitBusy) {
+        showToast('Git 操作进行中，请稍候')
+        if (onError) onError('Git 操作进行中，请稍候')
+        return false
+      }
+      var binding = gitBinding
+      if (binding === null || binding.anchor !== anchor || !gitBindingActive(binding)) {
+        showToast('当前会话已切换，请重新打开 Git 菜单', { tone: 'error' })
+        if (onError) onError('当前会话已切换，请重新打开 Git 菜单')
+        return false
+      }
       gitBusy = true
-      var body = Object.assign({ sessionId: sessionId }, payload)
+      var body = Object.assign({ sessionId: binding.sessionId }, payload)
       rpcCall(method, body).then(function () {
         gitBusy = false
+        if (!gitBindingActive(binding)) return null
         showToast(message)
-        return gitRefresh(anchor)
-      }).then(function () {
         if (typeof after === 'function') after()
+        return gitRefresh(binding)
       }).catch(function (error) {
         gitBusy = false
-        showToast('Git 操作失败：' + error.message, { tone: 'error' })
+        if (gitBindingActive(binding)) {
+          if (onError) onError(error.message)
+          else showToast('Git 操作失败：' + error.message, { tone: 'error' })
+        }
       })
+      return true
     }
 
     /**
@@ -392,9 +497,11 @@
     function gitPlace(node, anchor) {
       var rect = anchor.getBoundingClientRect()
       var box = node.getBoundingClientRect()
-      var left = Math.max(10, Math.min(rect.right - GIT_PANEL_WIDTH, globalThis.innerWidth - GIT_PANEL_WIDTH - 10))
+      var width = node.offsetWidth || box.width || GIT_PANEL_WIDTH
+      var height = node.offsetHeight || box.height
+      var left = Math.max(10, Math.min(rect.right - width, globalThis.innerWidth - width - 10))
       var top = rect.bottom + 6
-      if (top + box.height > globalThis.innerHeight - 10) top = Math.max(10, rect.top - box.height - 6)
+      if (top + height > globalThis.innerHeight - 10) top = Math.max(10, rect.top - height - 6)
       node.style.position = 'fixed'
       node.style.left = left + 'px'
       node.style.top = top + 'px'
@@ -405,36 +512,55 @@
      * a given gitState renders without a DOM. Everything user-supplied is escaped
      * here, at the one place the markup is produced.
      */
-    function gitMenuMarkup(state) {
+    function gitSummaryMarkup(state) {
       var isRepo = state.isRepo !== false
-      var summary = isRepo
+      return isRepo
         ? '<span class="dcp-git-branch">' + gitEscape(state.branch || 'HEAD') + '</span>' +
           '<span class="dcp-git-counts">' +
             '<span class="dcp-git-add">+' + state.totals.add + '</span>' +
             '<span class="dcp-git-del">-' + state.totals.del + '</span>' +
           '</span>'
         : '<span class="dcp-git-branch">未初始化 Git 仓库</span>'
-      var dirtyCount = isRepo && state.totals.n > 0
-        ? '<span class="dcp-git-hint">未提交 ' + state.totals.n + ' 个</span>'
-        : ''
-      return '<div class="dcp-git-summary">' + summary + '</div>' +
-        '<button type="button" class="dcp-git-item" data-act="commit"' + (isRepo ? '' : ' disabled') + '><span>提交</span>' + dirtyCount + '</button>' +
-        '<button type="button" class="dcp-git-item" data-act="push"' + (isRepo && state.hasRemote === true ? '' : ' disabled') + '><span>推送</span></button>' +
+    }
+
+    function gitActionsMarkup(state) {
+      var isRepo = state && state.isRepo !== false
+      var dirtyFiles = isRepo && state.totals ? Number(state.totals.n) || 0 : 0
+      var dirtyCount = dirtyFiles > 0 ? '<span class="dcp-git-hint">未提交 ' + dirtyFiles + ' 个</span>' : ''
+      var canCommit = dirtyFiles > 0
+      var canPush = isRepo && state.hasRemote === true && state.hasUpstream === true && Number(state.ahead) > 0
+      return '<div class="dcp-git-actions">' +
+        '<button type="button" class="dcp-git-item" data-act="commit"' + (canCommit ? '' : ' disabled') + '><span>提交</span>' + dirtyCount + '</button>' +
+        '<button type="button" class="dcp-git-item" data-act="push"' + (canPush ? '' : ' disabled') + '><span>推送</span></button>' +
         '<button type="button" class="dcp-git-item" data-act="switch"' + (isRepo ? '' : ' disabled') + '><span>切换分支</span>' + gitGlyph('list', 17) + '</button>' +
-        '<button type="button" class="dcp-git-item" data-act="init"' + (isRepo ? ' disabled' : '') + '><span>初始化 Git</span></button>'
+        '<button type="button" class="dcp-git-item" data-act="init"' + (!state || isRepo ? ' disabled' : '') + '><span>初始化 Git</span></button></div>'
+    }
+
+    function gitMenuMarkup(state) {
+      return '<div class="dcp-git-changes"><div data-git-changes>' +
+        (state ? gitChangesMarkup(state) : '<div class="dcp-git-file-status" role="status">正在读取 Git 状态…</div>') +
+        '</div><div data-git-actions>' + gitActionsMarkup(state) + '</div></div>'
+    }
+
+    function gitChangesMarkup(state) {
+      var project = state.project && state.project.name ? state.project.name : '当前项目'
+      var label = state.isRepo === false ? '未初始化 Git 仓库' : (state.branch || state.detachedSha || 'HEAD')
+      return '<div class="dcp-git-project" title="' + gitEscape(state.project && state.project.root || project) + '">' +
+        '<span class="dcp-git-project-name">' + gitEscape(project) + ' · ' + gitEscape(label) + '</span><span class="dcp-git-counts"><span class="dcp-git-add">+' + state.totals.add + '</span><span class="dcp-git-del">-' + state.totals.del + '</span></span></div>' +
+        '<div class="dcp-git-files-title">未提交的文件 · ' + state.totals.n + '</div>'
     }
 
     function gitBranchPopMarkup() {
-      return '<input class="dcp-git-search" placeholder="搜索分支" data-git-search>' +
-        '<button type="button" class="dcp-git-create" data-git-create>创建并切换</button>' +
-        '<div class="dcp-git-menu-title">分支</div><div class="dcp-git-list" data-git-branches></div>'
+      return '<input class="dcp-git-search" aria-label="搜索分支" autocomplete="off" placeholder="搜索分支" data-git-search>' +
+        '<div class="dcp-git-menu-title">分支</div><div class="dcp-git-list" data-git-branches></div>' +
+        '<button type="button" class="dcp-git-create" data-git-create><span class="dcp-git-create-icon" aria-hidden="true">＋</span><span>创建并检出新分支…</span></button>'
     }
 
     /** One text-input dialog shared by the branch-create and commit flows. */
     function gitDialogMarkup(spec) {
       var body = spec.choices === undefined
-        ? '<div class="dcp-git-field"><label>' + gitEscape(spec.label) + '</label>' +
-            '<input data-git-input placeholder="' + gitEscape(spec.placeholder) + '"></div>'
+        ? '<div class="dcp-git-field"><label for="dcp-git-input">' + gitEscape(spec.label) + '</label>' +
+            '<input id="dcp-git-input" data-git-input autocomplete="off" placeholder="' + gitEscape(spec.placeholder) + '"><div class="dcp-git-error" data-git-error role="alert"></div></div>'
         : '<p class="dcp-git-ask">' + gitEscape(spec.body) + '</p>'
       var foot = spec.choices === undefined
         ? '<button type="button" class="dcp-git-btn2" data-git-cancel>取消</button>' +
@@ -442,9 +568,9 @@
         : spec.choices.map(function (choice) {
             return '<button type="button" class="dcp-git-btn2"' + (choice.primary === true ? ' data-primary="1"' : '') + ' data-git-choice="' + gitEscape(choice.value) + '">' + gitEscape(choice.label) + '</button>'
           }).join('')
-      return '<div class="dcp-git-dialog">' +
-        '<div class="dcp-git-dhead"><span>' + gitEscape(spec.title) + '</span>' +
-        '<button type="button" class="dcp-git-x" data-git-cancel>✕</button></div>' +
+      return '<div class="dcp-git-dialog" role="dialog" aria-modal="true" aria-labelledby="dcp-git-dialog-title">' +
+        '<div class="dcp-git-dhead"><span id="dcp-git-dialog-title">' + gitEscape(spec.title) + '</span>' +
+        '<button type="button" class="dcp-git-x" aria-label="关闭对话框" data-git-cancel>✕</button></div>' +
         '<div class="dcp-git-dbody">' + body +
           (spec.warn === undefined ? '' : '<div class="dcp-git-warn"><span>' + gitEscape(spec.warn) + '</span></div>') +
         '</div>' +
@@ -465,43 +591,216 @@
       menu.innerHTML = gitMenuMarkup(state)
       document.body.appendChild(menu)
       gitPlace(menu, anchor)
-      Array.prototype.forEach.call(menu.querySelectorAll('[data-act]'), function (node) {
-        node.addEventListener('click', function (event) {
-          event.stopPropagation()
-          if (node.disabled === true) return
-          var act = node.getAttribute('data-act')
+      menu.__dcpAnchor = anchor
+      menu.__dcpState = state
+      menu.__dcpActionsMarkup = gitActionsMarkup(state)
+      menu.__dcpCloseTimer = null
+
+      function cancelClose() {
+        if (menu.__dcpCloseTimer) {
+          globalThis.clearTimeout(menu.__dcpCloseTimer)
+          menu.__dcpCloseTimer = null
+        }
+      }
+
+      function scheduleClose() {
+        cancelClose()
+        menu.__dcpCloseTimer = globalThis.setTimeout(function () {
+          menu.__dcpCloseTimer = null
+          var active = document.activeElement
+          if (active && active.closest && active.closest('.dcp-git-menu,.dcp-git-pop')) return
           deps.close()
-          if (act === 'init') deps.act('gitInit', {}, '已初始化 Git 仓库', anchor)
-          else if (act === 'commit') deps.openCommitDialog(anchor)
-          else if (act === 'push') deps.act('gitPush', {}, '已推送', anchor)
-          else if (act === 'switch') deps.openBranchPop(anchor, state)
+        }, 140)
+      }
+
+      function closeBranch() {
+        if (gitPop !== null && gitPop.__dcpMenu === menu) {
+          var oldTrigger = gitPop.__dcpTrigger
+          unmountNode(gitPop)
+          gitPop = null
+          if (oldTrigger && oldTrigger.isConnected !== false) oldTrigger.setAttribute('aria-expanded', 'false')
+        }
+      }
+
+      function switchTrigger() {
+        return menu.querySelector('[data-act="switch"]')
+      }
+
+      menu.__dcpCancelClose = cancelClose
+      menu.__dcpScheduleClose = scheduleClose
+      menu.__dcpCloseBranch = closeBranch
+      menu.__dcpSwitchTrigger = switchTrigger
+      menu.addEventListener('mouseenter', cancelClose)
+      menu.addEventListener('mouseleave', scheduleClose)
+
+      function update(next) {
+        var active = typeof document !== 'undefined' ? document.activeElement : null
+        var focusedInMenu = active && active.closest && active.closest('.dcp-git-menu') === menu
+        var focusedNode = focusedInMenu && active.closest ? active.closest('[data-act]') : null
+        var focusedAct = focusedNode ? focusedNode.getAttribute('data-act') : null
+        var popOpen = gitPop !== null && gitPop.__dcpMenu === menu && gitPop.isConnected !== false
+        var changes = menu.querySelector('[data-git-changes]')
+        var actions = menu.querySelector('[data-git-actions]')
+        menu.__dcpState = next
+        changes.innerHTML = next ? gitChangesMarkup(next) : '<div class="dcp-git-file-status" role="status">Git 状态读取失败</div>'
+        var nextActions = gitActionsMarkup(next)
+        if (nextActions !== menu.__dcpActionsMarkup) {
+          actions.innerHTML = nextActions
+          menu.__dcpActionsMarkup = nextActions
+          wireActions(next)
+        }
+        if (popOpen) {
+          var trigger = switchTrigger()
+          if (trigger) {
+            gitPop.__dcpTrigger = trigger
+            trigger.setAttribute('aria-expanded', 'true')
+          }
+        }
+        if (focusedAct !== null) {
+          var replacement = menu.querySelector('[data-act="' + focusedAct + '"]')
+          if (replacement && !replacement.disabled) replacement.focus()
+        }
+      }
+
+      function wireActions(current) {
+        Array.prototype.forEach.call(menu.querySelectorAll('[data-act]'), function (node) {
+          var act = node.getAttribute('data-act')
+          if (act === 'switch') {
+            node.setAttribute('aria-haspopup', 'menu')
+            node.setAttribute('aria-expanded',
+              gitPop !== null && gitPop.__dcpMenu === menu && gitPop.__dcpTrigger === node && gitPop.isConnected !== false ? 'true' : 'false')
+          }
+          node.addEventListener('mouseenter', function () {
+            cancelClose()
+            if (act === 'switch') {
+              if (menu.__dcpState === null || menu.__dcpState.isRepo === false || node.disabled === true) return
+              menu.__dcpOpenRequest = { state: menu.__dcpState, trigger: node, focus: false, menu: menu }
+              deps.openBranchPop(anchor, menu.__dcpState)
+            } else {
+              closeBranch()
+            }
+          })
+          node.addEventListener('click', function (event) {
+            event.stopPropagation()
+            if (node.disabled === true) return
+            if (act === 'switch') {
+              menu.__dcpOpenRequest = { state: menu.__dcpState, trigger: node, focus: true, menu: menu }
+              deps.openBranchPop(anchor, menu.__dcpState)
+              return
+            }
+            deps.close()
+            if (act === 'init') deps.act('gitInit', {}, '已初始化 Git 仓库', anchor)
+            else if (act === 'commit') deps.openCommitDialog(anchor)
+            else if (act === 'push') deps.act('gitPush', {}, '已推送', anchor)
+          })
+          node.addEventListener('keydown', function (event) {
+            if (act !== 'switch' || (event.key !== 'ArrowRight' && event.key !== 'ArrowDown')) return
+            if (node.disabled === true || menu.__dcpState === null) return
+            event.preventDefault()
+            event.stopPropagation()
+            menu.__dcpOpenRequest = { state: menu.__dcpState, trigger: node, focus: true, menu: menu }
+            deps.openBranchPop(anchor, menu.__dcpState)
+          })
         })
-      })
-      return { node: menu, close: function () { unmountNode(menu) } }
+      }
+      wireActions(state)
+      return {
+        node: menu,
+        update: update,
+        close: function () {
+          cancelClose()
+          unmountNode(menu)
+        }
+      }
     }
 
     /** The branch list, its search box and the create-and-switch flow. */
-    function mountGitBranchPop(anchor, state, deps) {
+    function mountGitBranchPop(anchor, state, deps, options) {
+      options = options || {}
       insertStyles()
       var pop = document.createElement('div')
       pop.className = 'dcp-git-pop'
       pop.innerHTML = gitBranchPopMarkup()
+      pop.setAttribute('role', 'menu')
       document.body.appendChild(pop)
-      gitPlace(pop, anchor)
-      var blockedNames = {}
-      ;(state.blockedBranches || []).forEach(function (item) { blockedNames[item.branch] = item.path })
+      var menu = options.menu || null
+      var trigger = options.trigger || anchor
+      pop.__dcpMenu = menu
+      pop.__dcpTrigger = trigger
+      pop.__dcpCloseTimer = null
+      var rect = anchor.getBoundingClientRect()
+      var box = pop.getBoundingClientRect()
+      var menuRect = menu && menu.getBoundingClientRect ? menu.getBoundingClientRect() : rect
+      var boxWidth = pop.offsetWidth || box.width
+      var boxHeight = pop.offsetHeight || box.height
+      var left = menuRect.left - boxWidth - 2
+      if (left < 10) left = menuRect.right + 2
+      left = Math.max(10, Math.min(left, globalThis.innerWidth - boxWidth - 10))
+      var top = Math.max(10, Math.min(menuRect.top, globalThis.innerHeight - boxHeight - 10))
+      pop.style.position = 'fixed'
+      pop.style.left = left + 'px'
+      pop.style.top = top + 'px'
+
+      var currentState = state
       var searchInput = pop.querySelector('[data-git-search]')
       var createButton = pop.querySelector('[data-git-create]')
+      var branchList = pop.querySelector('[data-git-branches]')
+      pop.__dcpFocusTimer = null
+
+      function cancelHoverClose() {
+        if (pop.__dcpCloseTimer) {
+          globalThis.clearTimeout(pop.__dcpCloseTimer)
+          pop.__dcpCloseTimer = null
+        }
+        if (menu && typeof menu.__dcpCancelClose === 'function') menu.__dcpCancelClose()
+      }
+
+      function scheduleHoverClose() {
+        cancelHoverClose()
+        if (menu && typeof menu.__dcpScheduleClose === 'function') {
+          menu.__dcpScheduleClose()
+          return
+        }
+        pop.__dcpCloseTimer = globalThis.setTimeout(function () {
+          pop.__dcpCloseTimer = null
+          unmountNode(pop)
+        }, 140)
+      }
+
+      pop.addEventListener('mouseenter', cancelHoverClose)
+      pop.addEventListener('mouseleave', scheduleHoverClose)
+
+      function returnToMenu() {
+        var returnTo = pop.__dcpTrigger
+        if (typeof options.onClose === 'function') options.onClose()
+        else {
+          unmountNode(pop)
+          if (returnTo && returnTo.isConnected !== false) returnTo.focus()
+        }
+      }
+
+      pop.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'Escape') return
+        event.preventDefault()
+        event.stopPropagation()
+        returnToMenu()
+      })
+
       function draw(keyword) {
         var list = pop.querySelector('[data-git-branches]')
+        var active = typeof document !== 'undefined' ? document.activeElement : null
+        var activeRow = active && active.closest ? active.closest('[data-branch]') : null
+        var activeBranch = activeRow ? activeRow.getAttribute('data-branch') : null
+        var blockedNames = {}
+        ;(currentState.blockedBranches || []).forEach(function (item) { blockedNames[item.branch] = item.path })
         var query = (keyword || '').trim().toLowerCase()
-        var rows = (state.branches || []).filter(function (item) { return item.name.toLowerCase().indexOf(query) >= 0 })
+        var rows = (currentState.branches || []).filter(function (item) { return item.name.toLowerCase().indexOf(query) >= 0 })
         if (rows.length === 0) { list.innerHTML = '<div class="dcp-git-empty">没有匹配的分支</div>'; return }
         list.innerHTML = rows.map(function (item) {
           var on = item.current === true
           var disabled = blockedNames[item.name] !== undefined
-          var dirtyNote = on && state.totals.n > 0 ? '<span class="dcp-git-bnote">未提交: ' + state.totals.n + ' 个文件</span>' : ''
-          return '<button type="button" class="dcp-git-brow" data-branch="' + gitEscape(item.name) + '"' + (disabled ? ' data-disabled="1"' : '') + (on ? ' data-on="1"' : '') + '>' +
+          var dirtyNote = on && currentState.totals.n > 0 ? '<span class="dcp-git-bnote">未提交: ' + currentState.totals.n + ' 个文件</span>' : ''
+          return '<button type="button" class="dcp-git-brow" data-branch="' + gitEscape(item.name) + '"' + (disabled ? ' data-disabled="1" disabled' : '') + (on ? ' data-on="1" aria-current="true"' : '') + '>' +
             '<span class="dcp-git-btext"><span class="dcp-git-bname">' + gitEscape(item.name) + '</span>' +
             (dirtyNote || (item.note ? '<span class="dcp-git-bnote">' + gitEscape(item.note) + '</span>' : '')) + '</span>' +
             (on ? '<span class="dcp-git-check">' + gitIcon('check', 14) + '</span>' : '') + '</button>'
@@ -513,18 +812,73 @@
             deps.close()
             // Uncommitted work rides along on a checkout, so the user decides whether
             // to commit it first. A clean tree switches straight away.
-            if (state.totals.n > 0) deps.askDirtySwitch(anchor, state, branch)
+            if (currentState.totals.n > 0) deps.askDirtySwitch(anchor, currentState, branch)
             else deps.switchBranch(branch, anchor)
           })
         })
+        if (activeBranch !== null) {
+          var replacement = Array.prototype.find.call(list.querySelectorAll('[data-branch]'), function (node) {
+            return node.getAttribute('data-branch') === activeBranch
+          })
+          if (replacement && !replacement.disabled) replacement.focus()
+        }
       }
       draw('')
+      branchList.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+        var rows = Array.prototype.filter.call(branchList.querySelectorAll('[data-branch]'), function (node) { return !node.disabled })
+        if (rows.length === 0) return
+        var row = event.target && event.target.closest ? event.target.closest('[data-branch]') : null
+        var index = rows.indexOf(row)
+        if (index < 0) index = event.key === 'ArrowDown' ? -1 : 0
+        index = (index + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length
+        event.preventDefault()
+        rows[index].focus()
+      })
       searchInput.addEventListener('input', function (event) {
         draw(event.target.value)
       })
-      createButton.addEventListener('click', function () { deps.openCreateDialog(anchor, state) })
-      globalThis.setTimeout(function () { searchInput.focus() }, 40)
-      return { node: pop, close: function () { unmountNode(pop) } }
+      searchInput.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowDown') return
+        var first = Array.prototype.find.call(branchList.querySelectorAll('[data-branch]'), function (node) {
+          return node.getAttribute('data-disabled') !== '1'
+        })
+        if (first) {
+          event.preventDefault()
+          first.focus()
+        }
+      })
+      createButton.addEventListener('click', function () { deps.openCreateDialog(anchor, currentState) })
+      if (options.focus !== false) {
+        pop.__dcpFocusTimer = globalThis.setTimeout(function () {
+          pop.__dcpFocusTimer = null
+          if (pop.isConnected !== false) searchInput.focus()
+        }, 40)
+      }
+      function update(next) {
+        currentState = next
+        draw(searchInput.value)
+      }
+      return {
+        node: pop,
+        update: update,
+        focusSearch: function () {
+          cancelHoverClose()
+          if (pop.__dcpFocusTimer) {
+            globalThis.clearTimeout(pop.__dcpFocusTimer)
+            pop.__dcpFocusTimer = null
+          }
+          searchInput.focus()
+        },
+        close: function () {
+          cancelHoverClose()
+          if (pop.__dcpFocusTimer) {
+            globalThis.clearTimeout(pop.__dcpFocusTimer)
+            pop.__dcpFocusTimer = null
+          }
+          unmountNode(pop)
+        }
+      }
     }
 
     /** The shared naming/message dialog. */
@@ -541,16 +895,36 @@
       })
       var input = dialog.querySelector('[data-git-input]')
       var confirm = dialog.querySelector('[data-git-confirm]')
+      var errorText = dialog.querySelector('[data-git-error]')
+      var controls = dialog.querySelectorAll('button, input')
+      dialog.addEventListener('keydown', function (event) {
+        if (event.key !== 'Tab') return
+        var enabled = Array.prototype.filter.call(controls, function (node) { return !node.disabled })
+        if (enabled.length === 0) return
+        var index = enabled.indexOf(document.activeElement)
+        if (event.shiftKey && index <= 0) { event.preventDefault(); enabled[enabled.length - 1].focus() }
+        else if (!event.shiftKey && index === enabled.length - 1) { event.preventDefault(); enabled[0].focus() }
+      })
       if (spec.choices !== undefined) {
         Array.prototype.forEach.call(dialog.querySelectorAll('[data-git-choice]'), function (node) {
           node.addEventListener('click', function () { spec.onChoice(node.getAttribute('data-git-choice')) })
         })
+        globalThis.setTimeout(function () { var first = dialog.querySelector('[data-git-choice]'); if (first) first.focus() }, 40)
         return { node: dialog, close: function () { unmountNode(dialog) } }
       }
       var submit = function () {
         var value = input.value.trim()
         if (value === '') return
-        spec.onConfirm(value)
+        if (confirm.disabled) return
+        confirm.disabled = true
+        input.disabled = true
+        errorText.textContent = ''
+        spec.onConfirm(value, function (message) {
+          input.disabled = false
+          confirm.disabled = false
+          errorText.textContent = message
+          input.focus()
+        })
       }
       input.addEventListener('input', function () {
         confirm.disabled = input.value.trim() === ''
@@ -585,27 +959,105 @@
       deps.openCommitDialog = function (anchor) { openGitCommitDialog(anchor, deps) }
       deps.openCreateDialog = function (anchor, state) { openGitBranchCreateDialog(anchor, state, deps) }
       deps.switchBranch = function (branch, anchor) {
-        deps.act('gitBranchSwitch', { branch: branch }, '已切换到分支 ' + branch, anchor)
+        return deps.act('gitBranchSwitch', { branch: branch }, '已切换到分支 ' + branch, anchor)
       }
       deps.askDirtySwitch = function (anchor, state, branch) { openGitDirtySwitchDialog(anchor, state, branch, deps) }
       return Object.assign(deps, overrides || {})
     }
 
     /** Thin wrappers: fetch, mount, and record which surface is open. */
-    function toggleGitMenu(anchor) {
-      if (gitMenu !== null) { closeGitSurface(); return }
+    function toggleGitMenu(anchor, sessionRef, keyboard) {
+      insertStyles()
+      if (gitMenu !== null && gitBinding && gitBinding.anchor === anchor && gitBindingActive(gitBinding)) {
+        gitRequestId += 1
+        closeGitSurface()
+        return
+      }
+      var binding = gitSessionBinding(anchor, sessionRef)
+      if (binding === null || !gitBindingActive(binding)) {
+        showToast('无法识别当前会话', { tone: 'error' })
+        return
+      }
+      if (gitBusy) {
+        showToast('Git 操作进行中，请稍候')
+        return
+      }
+      gitBinding = binding
       closeGitSurface()
-      gitRefresh(anchor).then(function (state) {
-        if (state === null || gitMenu !== null) return
-        gitMenu = mountGitMenu(anchor, state, gitSurfaceDeps()).node
+      var requestId = ++gitRequestId
+      gitStateData = null
+      gitMenuSurface = mountGitMenu(anchor, null, gitSurfaceDeps())
+      gitMenu = gitMenuSurface.node
+      var surface = gitMenuSurface
+      gitRefresh(binding).then(function (state) {
+        if (requestId !== gitRequestId || binding !== gitBinding || !gitBindingActive(binding)) return
+        if (gitMenuSurface !== surface) return
+        surface.update(state)
+        if (keyboard) {
+          var first = surface.node.querySelector('[data-act]:not(:disabled)')
+          if (first) first.focus()
+        }
+        scheduleGitRefresh(binding, surface)
       })
     }
 
+    function scheduleGitRefresh(binding, surface) {
+      gitRefreshTimer = globalThis.setTimeout(function () {
+        gitRefreshTimer = null
+        if (gitMenuSurface !== surface || gitBinding !== binding) return
+        if (!gitBindingActive(binding)) { closeGitSurface(); return }
+        if (document.hidden || gitBusy) { scheduleGitRefresh(binding, surface); return }
+        gitRefresh(binding).then(function (state) {
+          if (gitMenuSurface !== surface || gitBinding !== binding) return
+          if (!gitBindingActive(binding)) { closeGitSurface(); return }
+          if (state !== null) {
+            surface.update(state)
+            if (gitPop !== null && gitPop.isConnected !== false && typeof gitPop.__dcpUpdate === 'function') {
+              gitPop.__dcpUpdate(state)
+            }
+          }
+          scheduleGitRefresh(binding, surface)
+        })
+      }, 2000)
+    }
+
     function openGitBranchPop(anchor, deps) {
-      var state = gitStateData
+      var menu = gitMenu
+      var request = menu && menu.__dcpOpenRequest ? menu.__dcpOpenRequest : null
+      var state = request && request.state ? request.state : gitStateData
       if (state === null) return
-      deps.close()
-      gitPop = mountGitBranchPop(anchor, state, deps).node
+      var trigger = request && request.trigger ? request.trigger : anchor
+      if (gitPop !== null && gitPop.isConnected !== false && gitPop.__dcpMenu === menu && gitPop.__dcpTrigger === trigger) {
+        if (typeof gitPop.__dcpUpdate === 'function') gitPop.__dcpUpdate(state)
+        trigger.setAttribute('aria-expanded', 'true')
+        if (request && request.focus === true && typeof gitPop.__dcpFocusSearch === 'function') gitPop.__dcpFocusSearch()
+        return
+      }
+      if (gitPop !== null) {
+        var oldTrigger = gitPop.__dcpTrigger
+        var oldSurface = gitPop
+        unmountNode(oldSurface)
+        if (oldTrigger && oldTrigger.isConnected !== false) oldTrigger.setAttribute('aria-expanded', 'false')
+      }
+      var closeBranchPop = function (returnFocus) {
+        var returnTo = gitPop && gitPop.__dcpTrigger
+        if (gitPop !== null) unmountNode(gitPop)
+        gitPop = null
+        if (returnTo && returnTo.isConnected !== false) {
+          returnTo.setAttribute('aria-expanded', 'false')
+          if (returnFocus && typeof returnTo.focus === 'function') returnTo.focus()
+        }
+      }
+      var surface = mountGitBranchPop(anchor, state, deps, {
+        menu: menu,
+        trigger: trigger,
+        focus: !request || request.focus !== false,
+        onClose: function () { closeBranchPop(true) }
+      })
+      gitPop = surface.node
+      gitPop.__dcpUpdate = surface.update
+      gitPop.__dcpFocusSearch = surface.focusSearch
+      trigger.setAttribute('aria-expanded', 'true')
     }
 
     function openGitCommitDialog(anchor, deps, thenSwitchTo) {
@@ -617,11 +1069,12 @@
         confirmLabel: '提交',
         warn: '将暂存全部未提交文件（git add -A）',
         onCancel: deps.close,
-        onConfirm: function (message) {
-          deps.act('gitCommit', { message: message }, '已提交', anchor, function () {
+        onConfirm: function (message, onError) {
+          var accepted = deps.act('gitCommit', { message: message }, '已提交', anchor, function () {
+            deps.close()
             if (thenSwitchTo !== undefined) deps.switchBranch(thenSwitchTo, anchor)
-          })
-          deps.close()
+          }, onError)
+          if (accepted === false) onError('操作未开始，请重试')
         }
       }).node
     }
@@ -634,14 +1087,14 @@
         placeholder: '例如 feature/login',
         confirmLabel: '创建并切换',
         onCancel: deps.close,
-        onConfirm: function (branch) {
-          var base = state.branch || state.mainBranch || state.detachedSha || ''
+        onConfirm: function (branch, onError) {
+          var base = state.branch || state.detachedSha || state.mainBranch || ''
           if (base === '') {
-            deps.toast('无法确定基点分支', { tone: 'error' })
+            onError('无法确定基点分支')
             return
           }
-          deps.close()
-          deps.act('gitBranchCreate', { name: branch, base: base }, '已创建并切换到分支 ' + branch, anchor)
+          var accepted = deps.act('gitBranchCreate', { name: branch, base: base }, '已创建并切换到分支 ' + branch, anchor, function () { deps.close() }, onError)
+          if (accepted === false) onError('操作未开始，请重试')
         }
       }).node
     }
@@ -661,9 +1114,11 @@
         ],
         onCancel: deps.close,
         onChoice: function (choice) {
-          deps.close()
           if (choice === 'commit') openGitCommitDialog(anchor, deps, branch)
-          else deps.switchBranch(branch, anchor)
+          else {
+            var accepted = deps.switchBranch(branch, anchor)
+            if (accepted !== false) deps.close()
+          }
         }
       }).node
     }
@@ -681,16 +1136,19 @@
      * the host's theme variables, hover state and drag-region handling for free. The
      * handler passes the node itself as the anchor the floating surfaces position off.
      */
-    function GitButton() {
+    function GitButton(props) {
+      var sessionRef = React.useRef(null)
+      sessionRef.current = props && props.sessionId
       return React.createElement('button', {
         type: 'button',
         className: 'dcp-git-btn',
         'aria-label': 'Git 操作',
+        'aria-haspopup': 'menu',
         onMouseDown: function (event) { event.preventDefault() },
         onClick: function (event) {
           event.preventDefault()
           event.stopPropagation()
-          toggleGitMenu(event.currentTarget)
+          toggleGitMenu(event.currentTarget, sessionRef, event.detail === 0)
         },
         dangerouslySetInnerHTML: { __html: gitButtonHtml() }
       })
