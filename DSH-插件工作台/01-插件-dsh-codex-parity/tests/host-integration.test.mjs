@@ -16,6 +16,12 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
+// CI runners have no global git identity; keep every fixture commit self-contained.
+process.env.GIT_AUTHOR_NAME ??= 'dsh-codex-parity tests'
+process.env.GIT_AUTHOR_EMAIL ??= 'dsh-codex-parity@example.invalid'
+process.env.GIT_COMMITTER_NAME ??= 'dsh-codex-parity tests'
+process.env.GIT_COMMITTER_EMAIL ??= 'dsh-codex-parity@example.invalid'
+
 const run = promisify(execFile)
 
 const host = await import('../dist/formal-host.mjs')
