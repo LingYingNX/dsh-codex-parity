@@ -21,7 +21,7 @@ $DshTestHome = 'E:\dsh-test-home'
 # --- the daily-driver app ---------------------------------------------------
 # DSH NEXT takes a per-user single-instance lock, so this cannot run beside
 # the daily instance. Fully quit it first; or use .\dsh-test.ps1 for a CLI host.
-$DshTestExe = 'D:\DeepSeek\DSH NEXT\DSH NEXT.exe'
+$DshTestExe = 'D:\DSH NEXT\DSH NEXT.exe'
 
 if (-not (Test-Path -LiteralPath $DshTestExe)) {
   Write-Host '[ERROR] executable not found:' -ForegroundColor Red

@@ -1,169 +1,55 @@
-# DSH 测试实例：让两个 DeepSeek 互不干扰
+# DSH 隔离测试实例
 
-## 问题根源（已取证）
+这两个脚本用独立 `$DSH_HOME` 启动 `D:\DSH NEXT\DSH NEXT.exe`，日常实例继续使用默认的 `~/.dsh`。
 
-两个应用**共用同一个 Harness 家目录**，因为它们都只做同一件事：
+## 本机路径
 
-```js
-// 两个应用的 main.js 里逐字相同的逻辑
-function resolveDshHome(configured, env = process.env) {
-  const fromEnv = env.DSH_HOME
-  return resolve(expandHomePath(
-    configured ?? (fromEnv?.trim() ? fromEnv : defaultDshHome())
-  ))
-}
-function defaultDshHome() { return join(homedir(), '.dsh') }   // ← 都是 ".dsh"
-```
+| 对象 | 路径 |
+|---|---|
+| 应用 | `D:\DSH NEXT\DSH NEXT.exe` |
+| 打包目录 | `D:\DSH NEXT\resources\app.asar` |
+| CLI 入口 | `D:\DSH NEXT\resources\app.asar\node_modules\@deepseek-ai\dsh\lib\bin.js` |
+| 隔离 home | `E:\dsh-test-home` |
 
-结果就是两边都落在 `~/.dsh`，于是共享了：
+CLI 在 `app.asar` 内，普通 `Test-Path` 不能检查归档内文件。脚本先确认 `app.asar`，再以 `ELECTRON_RUN_AS_NODE=1` 让应用自身解析内部入口。当前版本已实测 `--help` 返回 0。
 
-| 共享的东西 | 路径 | 影响 |
-|---|---|---|
-| **插件** | `~/.dsh/profiles/desktop/` | 你在 A 装的插件 B 也有，`bundles` 列表互相覆盖 |
-| 会话历史 | `~/.dsh/sessions/` | 两边看到同一批对话 |
-| 凭据 | `~/.dsh/.credentials.yaml` | 共享登录态 |
-| 设置 | `~/.dsh/settings.yaml*`、`~/.dsh/storages/` | 共享偏好 |
-| 日志/附件/缓存 | `~/.dsh/logs`、`attachments`、`cache` | 混在一起 |
+## CLI
 
-**已经隔离的部分**（不用管）：两个应用的 Electron `userData` 天然不同 ——
-老应用是 `%APPDATA%\DSH Desktop`，新应用是 `%APPDATA%\@deepseek-ai\dsh-desktop`。
-所以窗口状态、GPU 缓存、localStorage 本来就不冲突。**只有 Harness 家目录是共享的。**
+在 `DSH-插件工作台\02-隔离脚本` 目录运行：
 
-两个应用的版本也不同，这也是为什么要隔离：
-- 老应用 `DSH Desktop` — `dsh-plugin-desktop` **2.0.17**（stable）
-- 新应用 `DeepSeek Harness` — `@deepseek-ai/dsh-desktop` **0.2.0-rc.2**（nightly）
-
----
-
-## 解决方案：给测试实例一个独立的 `$DSH_HOME`
-
-`DSH_HOME` 的优先级是 **显式配置 > `$DSH_HOME` > `~/.dsh`**，所以只要在启动测试实例时
-把 `DSH_HOME` 指到别处，它就会用一套全新的家目录。
-
-**已实测确认**：用 `DSH_HOME=<独立目录>` 调用新应用自带的 CLI，它找到了该目录下的
-profile；不设 `DSH_HOME` 时，同一个 profile 名就找不到了。重定向确实生效。
-
-另外确认：**老应用没有"数据目录重定向"状态文件**（新应用也移除了这层机制），
-所以 `DSH_HOME` 是唯一且干净的开关。
-
----
-
-## 怎么用
-
-目录 `E:\DeepSeek项目\dsh-test-instance\` 下有两个脚本。
-
-### 启动测试实例
-
-双击或右键运行：
-
-```
-启动-测试实例.ps1
-```
-
-它会用 `DSH_HOME=E:\DeepSeek项目\dsh-test-home` 启动新应用。
-**你的日常应用不受任何影响**，继续用 `~/.dsh`。
-
-（脚本均为 UTF-8 BOM，否则 Windows PowerShell 会按 ANSI 解码、把中文路径读坏。）
-
-### 给测试实例装插件
-
-```
-.\dsh-test.ps1 plugin --profile desktop add .\你的插件.tgz
-.\dsh-test.ps1 plugin --profile desktop remove 你的插件名
+```powershell
+.\dsh-test.ps1 --help
+.\dsh-test.ps1 --profile desktop --dump-config
+.\dsh-test.ps1 plugin --profile desktop add .\release\插件.tgz
 .\dsh-test.ps1 plugin --profile desktop list
 ```
 
-这个包装脚本会自动设好 `DSH_HOME`，所以永远不会碰到 `~/.dsh`。
+脚本会把 `DSH_HOME` 覆盖为 `E:\dsh-test-home`，并使用 Node 模式，不会创建第二个 GUI 或争用应用单实例锁。
 
----
+## GUI
 
-## 重要：正确的操作顺序
+先完全退出所有 `DSH NEXT` 进程，再运行：
 
-CLI 会拒绝在 profile 初始化之前装插件，报错是：
-
-```
-dsh: Error: Open DeepSeek Harness Desktop once to initialize its profile,
-     then fully quit it before running dsh plugin --profile desktop.
+```powershell
+.\启动-测试实例.ps1
+.\启动-测试实例.ps1 -Console
 ```
 
-所以第一次使用必须按这个顺序：
+应用按用户持有单实例锁；日常实例仍在运行时，第二次启动只会激活已有窗口并忽略新的 `DSH_HOME`。`-Console` 保留日志窗口。
 
-```
-① 运行 启动-测试实例.ps1        ← 初始化 E:\DeepSeek项目\dsh-test-home
-② 完全退出该应用
-③ .\dsh-test.ps1 plugin ... add ← 现在可以装插件了
-④ 再次运行 启动-测试实例.ps1     ← 插件生效
-```
+## 首次使用
 
-之后 ②③④ 循环即可。
+1. 完全退出日常 `DSH NEXT`。
+2. 运行 `.\启动-测试实例.ps1` 初始化 `E:\dsh-test-home\profiles\desktop`。
+3. 完全退出测试实例。
+4. 用 `.\dsh-test.ps1 plugin --profile desktop add <插件.tgz>` 安装插件。
+5. 再次运行 `.\启动-测试实例.ps1`。
 
----
+后续重装插件时保持“退出 GUI → CLI 安装 → 启动 GUI”的顺序。
 
-## 两个实例能同时运行
+## 边界
 
-已验证：新应用走 Electron 的 `requestSingleInstanceLock()`，锁在**它自己的**
-`%APPDATA%\@deepseek-ai\dsh-desktop` 里；老应用锁在 `%APPDATA%\DSH Desktop`。
-两者互相独立，**可以同时开着**。
-
-> ⚠️ 但**不要**让两个实例指向同一个 `$DSH_HOME` 并同时运行 ——
-> 它们会争抢 `~/.dsh/profiles/desktop/lock`。
-
----
-
-## 三种方案的取舍
-
-| 方案 | 做到什么 | 代价 | 建议 |
-|---|---|---|---|
-| **A. 两个应用，两套 `DSH_HOME`**（本文） | 插件、会话、凭据、设置**全部隔离** | 需用脚本启动；测试实例要重新登录一次、`sessions` 从零开始 | ✅ **推荐** |
-| B. 保留同一个 `~/.dsh`，只换 profile 名 | 插件列表隔离 | 会话/凭据/设置**仍共享**；且新应用写死了 `profiles/desktop`，手动改 profile 名容易被升级覆盖 | ⚠️ 不彻底 |
-| C. 只靠应用的「数据目录」设置搬家 | 界面化操作 | 两应用共用同一份"重定向状态"文件，互相覆盖；新应用已移除该机制 | ❌ 会打架 |
-
----
-
-## 提醒：当前状态需要先收拾一下
-
-你现在两个应用**都在运行**（新应用 14:26 启动，老应用 14:29 启动），
-而它们**都在用 `~/.dsh/profiles/desktop`**。
-
-从文件时间戳看，新应用已经动过这个 profile：
-
-```
-14:28:55  cordis.patch.yml     ← 被新应用重写过
-14:29:31  package.json          ← 被新应用重写过
-14:29:10  .dsh-market
-```
-
-这解释了之前 `desktop` profile 里出现的那份插件组合 —— 有 `dsh-plugin-desktop`
-（老应用）和 `dsh-community-market`（新应用）的条目混在一起，而且
-`dsh-codex-parity` 被列进了 `deselectedBundles`（新应用不认识它，就把它禁用了）。
-
-**建议的顺序**：
-
-1. 两个应用都**关掉**
-2. 先备份：`Copy-Item ~/.dsh/profiles/desktop ~/dsh-profile-backup -Recurse`
-3. 用 `启动-测试实例.ps1` 启动新应用一次（它从空的 `dsh-test-home` 开始，不会碰 `~/.dsh`）
-4. 老应用照常启动，`~/.dsh` 归它独占
-5. 按需在新应用的隔离 home 里重装你真正想测的插件
-
-因为新应用是 nightly（`0.2.0-rc.2`），它的 profile 结构本来就和老应用不同；
-分开之后两边都能正常初始化，不用再修修补补。
-
----
-
-## 附：这次动过什么
-
-创建：
-
-- `dsh-test-instance/dsh-test.ps1` — CLI 包装（自动设 `DSH_HOME`）
-- `dsh-test-instance/启动-测试实例.ps1` — 启动隔离测试实例
-- `dsh-test-instance/_add-bom.mjs` — 给 ps1 加 UTF-8 BOM 的小工具
-- `dsh-test-instance/README-测试实例隔离.md` — 本文
-
-删除（都是我自己创建的临时物，没有动你的数据）：
-
-- `E:\DeepSeek项目\插件试验\test-home` — 用于验证 `DSH_HOME` 的探针目录
-- `E:\DeepSeek项目\dsh-test-home` — 测试启动时创建的，已清空待用
-- `E:\DeepSeek项目\琐碎事件\_newapp_asar` — 新应用 asar 的提取产物
-- 两个 `.cmd` 版本脚本 — 被 cmd 按 OEM 码页解码导致中文路径损坏，已改为 `.ps1`
-
-**你的 `~/.dsh` 和 `~/.dsh/profiles/desktop` 没有被本回答修改过。**
+- 不要让 GUI 和 CLI 同时使用同一个 `$DSH_HOME`，它们会争抢 profile 锁。
+- 不要手动修改 `sessions` 下的 `session.vN.jsonl.zstd`。
+- 不要触碰 `$DSH_HOME\attachments` 或 `$DSH_HOME\cache`。
+- 应用升级后若 `app.asar` 内部路径变化，用 `asar list D:\DSH NEXT\resources\app.asar` 查找新的 `@deepseek-ai\dsh\lib\bin.js` 入口并同步脚本。

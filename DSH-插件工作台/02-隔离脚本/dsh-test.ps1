@@ -20,9 +20,10 @@ $ErrorActionPreference = 'Stop'
 $DshTestHome = 'E:\dsh-test-home'
 
 # --- the daily-driver app and its bundled Harness bootstrap -----------------
-# Resolved from the install path so an app update cannot leave this stale.
-$DshTestApp = 'D:\DeepSeek\DSH NEXT\DSH NEXT.exe'
-$DshTestCli = Join-Path (Split-Path -Parent $DshTestApp) 'resources\app\node_modules\@deepseek-ai\dsh\lib\bin.js'
+# The CLI lives inside app.asar; Electron resolves that path in Node mode.
+$DshTestApp = 'D:\DSH NEXT\DSH NEXT.exe'
+$DshTestAsar = Join-Path (Split-Path -Parent $DshTestApp) 'resources\app.asar'
+$DshTestCli = Join-Path $DshTestAsar 'node_modules\@deepseek-ai\dsh\lib\bin.js'
 
 if (-not (Test-Path -LiteralPath $DshTestApp)) {
   Write-Host "[dsh-test] ERROR: app not found:" -ForegroundColor Red
@@ -30,9 +31,9 @@ if (-not (Test-Path -LiteralPath $DshTestApp)) {
   exit 1
 }
 
-if (-not (Test-Path -LiteralPath $DshTestCli)) {
-  Write-Host "[dsh-test] ERROR: Harness CLI entry not found:" -ForegroundColor Red
-  Write-Host "          $DshTestCli"
+if (-not (Test-Path -LiteralPath $DshTestAsar)) {
+  Write-Host "[dsh-test] ERROR: app.asar not found:" -ForegroundColor Red
+  Write-Host "          $DshTestAsar"
   exit 1
 }
 
@@ -55,5 +56,10 @@ Write-Host "[dsh-test] DSH_HOME = $DshTestHome" -ForegroundColor Cyan
 Write-Host "[dsh-test] profile  = $(Join-Path $DshTestHome 'profiles')" -ForegroundColor DarkGray
 Write-Host ''
 
-& $DshTestApp --expose-internals $DshTestCli @Args
-exit $LASTEXITCODE
+# PowerShell treats GUI-subsystem executables as asynchronous, so wait for the
+# real CLI exit code and make sure paths containing spaces survive Start-Process.
+$NativeArgs = foreach ($Arg in (@('--expose-internals', $DshTestCli) + $Args)) {
+  '"' + ($Arg -replace '"', '\"') + '"'
+}
+$Process = Start-Process -FilePath $DshTestApp -ArgumentList $NativeArgs -NoNewWindow -Wait -PassThru
+exit $Process.ExitCode

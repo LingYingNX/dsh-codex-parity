@@ -34,7 +34,7 @@
     "dsh": ">=0.2.0-rc.2 <0.3.0"
   },
   "scripts": {
-    "test": "node tests/client-contract.test.mjs",
+    "test": "node tests/client-contract.test.mjs && node tests/package.test.mjs",
     "pack": "node scripts/pack.mjs"
   }
 }

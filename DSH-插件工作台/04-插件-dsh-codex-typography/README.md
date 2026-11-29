@@ -76,8 +76,8 @@ dsh plugin --profile <profile> add .\release\dsh-codex-typography-0.1.0.tgz
 ## 开发
 
 ```powershell
-node tests/client-contract.test.mjs   # 14 项契约测试
-node scripts/pack.mjs                 # 产出 release/*.tgz
+npm test                # 客户端契约 + 发布包一致性
+node scripts/pack.mjs   # 产出 release/*.tgz
 ```
 
 `dist/formal-client.cjs` 和 `dist/formal-host.mjs` 是**手写源码**，没有构建步骤；
