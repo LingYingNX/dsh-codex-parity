@@ -72,7 +72,7 @@ console.log('\n== ping ==')
 const ping = await authedRpc('ping')
 check('reports ok with the plugin version', () => {
   assert(ping.body.result.ok === true, `not ok: ${JSON.stringify(ping.body.result)}`)
-  assert(ping.body.result.value.version === '0.2.0', `unexpected version ${ping.body.result.value.version}`)
+  assert(ping.body.result.value.version === '0.2.1', `unexpected version ${ping.body.result.value.version}`)
 })
 
 console.log('\n== hostile input is refused with a coded error ==')

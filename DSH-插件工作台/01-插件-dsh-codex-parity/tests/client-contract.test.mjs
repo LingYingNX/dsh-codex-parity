@@ -338,7 +338,7 @@ function makeCtx(connection) {
   }
   const services = {
     slots,
-    connection: connection || { rpc: { call: async () => ({ ok: true, value: { version: '0.2.0' } }) } }
+    connection: connection || { rpc: { call: async () => ({ ok: true, value: { version: '0.2.1' } }) } }
   }
   return {
     get(name) {
@@ -525,9 +525,13 @@ check('surfaces use a full border, no container padding, and theme-aware motion'
     'row padding must stay inside the menu width'
   )
   assert.ok(
-    css.includes('.dcp-git-list{margin:0;padding:0 0 6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}'),
+    css.includes('.dcp-git-list{margin:0;padding:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}'),
     'the branch list must scroll vertically without clipping the selected row horizontally'
   )
+  assert.ok(css.includes('.dcp-git-search{width:calc(100% - 16px);margin:8px 8px 0;'),
+    'search, title, list and create action share one vertical rhythm')
+  assert.ok(css.includes('.dcp-git-menu-title{padding:8px 10px}'),
+    'the branch title uses the same 8px vertical rhythm')
   assert.ok(css.includes('@keyframes dcp-menu-in'))
   assert.ok(css.includes('@keyframes dcp-pop-in'))
   assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'))
@@ -537,8 +541,8 @@ check('surfaces use a full border, no container padding, and theme-aware motion'
     'diff counts must stay readable on both themes')
   assert.ok(css.includes('.dcp-git-del{color:var(--dsw-alias-label-secondary'),
     'diff counts must stay readable on both themes')
-  assert.ok(css.includes('gap:8px;width:auto;margin:8px;padding:8px 10px'),
-    'the create action must stay inset instead of overflowing the popover')
+  assert.ok(css.includes('gap:8px;width:calc(100% - 16px);margin:8px;padding:8px 10px'),
+    'the create action must stay inset on both sides instead of overflowing or shrinking')
   const popup = seam.gitBranchPopMarkup()
   assert.ok(popup.includes('dcp-git-create-icon'), 'create branch uses the updated themed control')
   assert.ok(!popup.includes('#3F6212'), 'the old green create action is gone')

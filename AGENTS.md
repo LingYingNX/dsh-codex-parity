@@ -12,7 +12,7 @@
 
 | 路径 | 内容 | 语言 / 技术栈 |
 |------|------|---------------|
-| `DSH-插件工作台/01-插件-dsh-codex-parity/` | 插件 `dsh-codex-parity` v0.2.0：会话头部 Git 按钮 + 提交 / 推送 / 切换分支 / 创建并切换 / 初始化仓库 | Node ESM（host）+ 自包含 CJS（client），零依赖、无构建步骤 |
+| `DSH-插件工作台/01-插件-dsh-codex-parity/` | 插件 `dsh-codex-parity` v0.2.1：会话头部 Git 按钮 + 提交 / 推送 / 切换分支 / 创建并切换 / 初始化仓库 | Node ESM（host）+ 自包含 CJS（client），零依赖、无构建步骤 |
 | `DSH-插件工作台/04-插件-dsh-codex-typography/` | 插件 `dsh-codex-typography` v0.1.0：只改推理行内部排版与块间距，带设置开关 | host 半段是空壳（仅为被 Loader 发现），逻辑全在 client CJS |
 | `DSH-插件工作台/02-隔离脚本/` | 用独立 `$DSH_HOME` 启动测试实例 | Windows PowerShell |
 | `openspec/` | spec-driven 变更：`changes/`（含 `archive/`）、`specs/`、`config.yaml` | OpenSpec CLI 2.0.0 |
