@@ -4,7 +4,7 @@
 
 改动的动机见 proposal.md - Why。这里只记塑造方案的现状与约束：
 
-- 客户端是自包含 CJS（`dist/formal-client.cjs`），通过 `globalThis.__ModuleLoader__.load({ id, factory })` 注册，`apply(ctx)` 里拿到 `ctx`，`inject: ['slots']` 是唯一硬依赖。当前只注册 `shell.overlay`。
+- 客户端是自包含 CJS（`dist/formal-client.cjs`），通过 `globalThis.__ModuleLoader__.load({ id, factory })` 注册，`apply(ctx)` 里拿到 `ctx`，`inject: ['slots']` 是唯一硬依赖。当前注册 `shell.overlay` 与 `conversation.session.header.utilities`。
 - 按钮当前由 `installGitButton()` 手写注入：`querySelector('[data-conversation-header] button')` → 按 `aria-label` 正则（`/文件资源管理器|open in|folder/i`）找文件夹按钮 → `closest('[data-open-target]')` 拿分段容器 → `insertBefore` 插到它前面，并 `setInterval(mount, 1500)` 维持。
 - 宿主槽位目录（`dsh-cordis-client-runner`）给出：`conversation.session.header.utilities` 是 `kind: list`、右对齐、**升序**排列；原生文件夹按钮 `open-in-app` 在该槽 `order: -10`。
 - 列表槽的占用者各自拥有独立 seat（React 渲染的兄弟节点），不是塞进同一个分段控件。

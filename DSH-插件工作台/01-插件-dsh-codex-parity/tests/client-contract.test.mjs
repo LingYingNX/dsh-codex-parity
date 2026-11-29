@@ -418,6 +418,19 @@ check('registers a teardown effect', () => {
   assert.equal(effects.length, 1)
   assert.equal(typeof effects[0](), 'function')
 })
+check('keeps the toast live regions mounted while idle', () => {
+  const toast = registrations.find((r) => r.options.id === 'codex-parity-toast').component
+  const vnode = toast()
+  assert.equal(vnode.props.className, 'dcp-toast-live')
+  const polite = vnode.children[0]
+  const assertive = vnode.children[1]
+  assert.equal(polite.props.role, 'status')
+  assert.equal(polite.props['aria-live'], 'polite')
+  assert.equal(assertive.props.role, 'alert')
+  assert.equal(assertive.props['aria-live'], 'assertive')
+  assert.equal(polite.children[0], null, 'idle polite region carries no toast')
+  assert.equal(assertive.children[0], null, 'idle alert region carries no toast')
+})
 
 console.log('\n== styles ==')
 check('injects a single style tag keyed by plugin id and stylesheet', () => {
@@ -427,6 +440,8 @@ check('injects a single style tag keyed by plugin id and stylesheet', () => {
     'the shipped packages dedupe on data-plugin-css; matching them keeps one tag per stylesheet')
   assert.ok(styleTags[0].textContent.includes('.dcp-git-menu{'))
   assert.ok(styleTags[0].textContent.includes('.dcp-git-btn{'))
+  assert.ok(styleTags[0].textContent.includes('.dcp-toast-live{position:fixed'),
+    'the live-region wrapper must stay out of the overlay layout')
 })
 check('uses Source Han Sans at light weight, scaled 1.2x', () => {
   const css = styleTags[0].textContent
@@ -516,9 +531,26 @@ check('surfaces use a full border, no container padding, and theme-aware motion'
   assert.ok(css.includes('@keyframes dcp-menu-in'))
   assert.ok(css.includes('@keyframes dcp-pop-in'))
   assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'))
+  assert.ok(css.includes('.dcp-git-item,.dcp-git-brow,.dcp-git-search,.dcp-git-create{transition:none}'),
+    'reduced motion must also stop hover transitions')
+  assert.ok(css.includes('.dcp-git-add{color:var(--dsw-alias-label-secondary'),
+    'diff counts must stay readable on both themes')
+  assert.ok(css.includes('.dcp-git-del{color:var(--dsw-alias-label-secondary'),
+    'diff counts must stay readable on both themes')
+  assert.ok(css.includes('gap:8px;width:auto;margin:8px;padding:8px 10px'),
+    'the create action must stay inset instead of overflowing the popover')
   const popup = seam.gitBranchPopMarkup()
   assert.ok(popup.includes('dcp-git-create-icon'), 'create branch uses the updated themed control')
   assert.ok(!popup.includes('#3F6212'), 'the old green create action is gone')
+})
+check('dialog follows the host theme and keeps focus visible', () => {
+  const css = styleTags[0].textContent
+  assert.ok(css.includes('.dcp-git-dialog{background:var(--dsw-alias-bg-elevated'),
+    'dialog surface must follow the host theme')
+  assert.ok(css.includes('.dcp-git-field input:focus-visible'),
+    'dialog fields need a visible focus indicator')
+  assert.ok(css.includes('overflow:auto;overscroll-behavior:contain'),
+    'the modal must own its scroll instead of scrolling the conversation behind it')
 })
 check('the 切换分支 row carries its own glyph', () => {
   const markup = seam.gitMenuMarkup(gitState())
@@ -647,11 +679,43 @@ check('7. 创建并切换 opens the naming dialog', () => {
   assert.ok(backdrop.innerHTML.includes('新建分支'), 'the dialog must be the branch one')
   surface.close()
 })
+check('dialog inputs carry names and branch names disable spellcheck', () => {
+  const commit = seam.gitDialogMarkup({
+    title: '提交',
+    label: '提交信息',
+    placeholder: '填写提交信息…',
+    inputName: 'commit-message',
+    confirmLabel: '提交'
+  })
+  assert.ok(commit.includes('name="commit-message"'), 'commit input needs a name')
+  assert.ok(!commit.includes('spellcheck="false"'), 'commit prose keeps spellcheck')
+  const branch = seam.gitDialogMarkup({
+    title: '新建分支',
+    label: '分支名',
+    placeholder: '例如 feature/login',
+    inputName: 'branch-name',
+    spellcheck: false,
+    confirmLabel: '创建并切换'
+  })
+  assert.ok(branch.includes('name="branch-name"'), 'branch input needs a name')
+  assert.ok(branch.includes('spellcheck="false"'), 'branch names are code-like')
+})
 check('8. every local branch renders, slashed names included', () => {
   const { surface } = mount('branchPop', gitState())
   const names = surface.node.querySelectorAll('[data-branch]').map((node) => node.getAttribute('data-branch'))
   assert.deepEqual(names.sort(), ['main', 'topic/login'])
   assert.ok(!names.some((name) => name.startsWith('origin/')), 'no remote alias may render')
+  assert.ok(surface.node.querySelectorAll('[data-branch]').every((node) => node.getAttribute('role') === 'menuitem'),
+    'menu rows need menuitem roles inside role=menu')
+  surface.close()
+})
+check('branch popup is a dialog containing a menu list', () => {
+  const { surface } = mount('branchPop', gitState())
+  assert.equal(surface.node.getAttribute('role'), 'dialog')
+  assert.equal(surface.node.getAttribute('aria-label'), '切换分支')
+  assert.equal(surface.node.querySelector('[data-git-branches]').getAttribute('role'), 'menu')
+  assert.ok(surface.node.querySelectorAll('[data-branch]').every((node) => node.getAttribute('role') === 'menuitem'),
+    'menu rows need menuitem roles inside the menu list')
   surface.close()
 })
 check('9. a blocked branch is rendered as disabled', () => {
@@ -660,6 +724,7 @@ check('9. a blocked branch is rendered as disabled', () => {
   const { surface } = mount('branchPop', state, recordingDeps())
   const row = surface.node.querySelector('[data-branch="topic/login"]')
   assert.equal(row.getAttribute('data-disabled'), '1')
+  assert.equal(row.getAttribute('aria-disabled'), 'true')
   row.click()
   assert.equal(actCalls.length, 0, 'a blocked branch must not switch')
   surface.close()
@@ -812,8 +877,45 @@ await checkAsync('opening the menu responds before a slow Git state request comp
   }
 })
 
+await checkAsync('reopening the menu renders the last Git state before the refresh returns', async () => {
+  document.body.children.length = 0
+  document.activeElement = null
+  let calls = 0
+  let finishRefresh = null
+  plugin.apply(makeCtx({ rpc: { call: (_channel, method) => {
+    if (method !== 'gitState') return Promise.resolve({ ok: true, value: {} })
+    calls += 1
+    if (calls === 1) {
+      return Promise.resolve({ ok: true, value: gitState({ totals: { n: 2, add: 7, del: 3 } }) })
+    }
+    return new Promise((resolve) => { finishRefresh = resolve })
+  } } }))
+  const button = document.createElement('button')
+  document.body.appendChild(button)
+  const vnode = seam.GitButton({ sessionId: 'cached-session' })
+  const click = () => vnode.props.onClick({ preventDefault() {}, stopPropagation() {}, currentTarget: button })
+  try {
+    click()
+    for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve))
+    assert.ok(document.body.querySelector('[data-git-changes]').innerHTML.includes('未提交的文件 · 2'))
+    click()
+    assert.equal(document.body.querySelector('.dcp-git-menu'), null, 'setup: the second click must close the menu')
+    click()
+    const menu = document.body.querySelector('.dcp-git-menu')
+    assert.ok(!menu.innerHTML.includes('正在读取'),
+      'a reopened menu must show the cached state instead of going back to the loading line')
+    assert.ok(menu.innerHTML.includes('未提交的文件 · 2'),
+      'the cached totals must stay visible while the refresh is still running')
+  } finally {
+    if (finishRefresh) finishRefresh({ ok: true, value: gitState() })
+    for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve))
+    if (document.body.querySelector('.dcp-git-menu')) click()
+    button.remove()
+  }
+})
+
 check('the entry button hands the surface its own node as the anchor', () => {
-  assert.ok(source.includes('toggleGitMenu(event.currentTarget, sessionRef,'),
+  assert.ok(source.includes('toggleGitMenu(event.currentTarget, sessionRef)'),
     'the slot-rendered button must anchor off the node the host gave it')
 })
 
@@ -848,7 +950,7 @@ await checkAsync('the changes panel refreshes while open and stops after close',
   const changes = document.body.querySelector('[data-git-changes]')
   assert.ok(changes.innerHTML.includes('未提交的文件 · 1'))
   assert.ok(!changes.innerHTML.includes('a.txt'), 'individual paths must not be displayed')
-  const refresh = [...timers.entries()].find(([, timer]) => timer.delay === 2000)
+  const refresh = [...timers.entries()].find(([, timer]) => timer.delay === 10000)
   assert.ok(refresh, 'open panel schedules a refresh')
   timers.delete(refresh[0])
   refresh[1].fn()
@@ -856,7 +958,37 @@ await checkAsync('the changes panel refreshes while open and stops after close',
   assert.equal(calls, 2)
   assert.ok(changes.innerHTML.includes('+2'))
   vnode.props.onClick({ preventDefault() {}, stopPropagation() {}, currentTarget: button })
-  assert.equal([...timers.values()].some((timer) => timer.delay === 2000), false)
+  assert.equal([...timers.values()].some((timer) => timer.delay === 10000), false)
+  button.remove()
+})
+
+await checkAsync('a mutation uses the state it returned instead of fetching it again', async () => {
+  document.body.children.length = 0
+  document.activeElement = null
+  const calls = []
+  plugin.apply(makeCtx({
+    rpc: {
+      call: async (_channel, method) => {
+        calls.push(method)
+        if (method === 'gitState') {
+          return { ok: true, value: gitState({ isRepo: false, branch: null, totals: { n: 0, add: 0, del: 0 } }) }
+        }
+        if (method === 'gitInit') {
+          return { ok: true, value: gitState({ totals: { n: 0, add: 1, del: 0 } }) }
+        }
+        return { ok: true, value: { pushed: true } }
+      }
+    }
+  }))
+  const button = document.createElement('button')
+  document.body.appendChild(button)
+  const vnode = seam.GitButton({ sessionId: 'action-state-session' })
+  vnode.props.onClick({ preventDefault() {}, stopPropagation() {}, currentTarget: button })
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve))
+  document.body.querySelector('[data-act="init"]').click()
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(calls, ['gitState', 'gitInit'],
+    'the returned state must feed the menu without a second gitState request')
   button.remove()
 })
 
@@ -880,6 +1012,8 @@ await checkAsync('the registered slot component renders the button and opens the
   assert.equal(vnode.type, 'button', 'the occupant renders a button')
   assert.equal(vnode.props.className, 'dcp-git-btn', 'and it keeps the class the stylesheet targets')
   assert.equal(vnode.props['aria-label'], 'Git 操作')
+  assert.equal(vnode.props['aria-haspopup'], 'dialog')
+  assert.equal(vnode.props['aria-expanded'], 'false')
   assert.ok(vnode.props.dangerouslySetInnerHTML.__html.includes('dcp-git-icon'),
     'the glyph wrapper must be in the rendered markup')
 
@@ -890,8 +1024,12 @@ await checkAsync('the registered slot component renders the button and opens the
   const menu = document.body.querySelector('.dcp-git-menu')
   assert.ok(menu, 'clicking the slot button has to open the menu')
   assert.equal(menu.style.position, 'fixed', 'and it has to be positioned as a floating surface')
+  assert.equal(menu.getAttribute('role'), 'dialog')
+  assert.equal(menu.getAttribute('aria-label'), 'Git 操作')
+  assert.equal(header.folder.getAttribute('aria-expanded'), 'true')
   vnode.props.onClick({ preventDefault() {}, stopPropagation() {}, currentTarget: header.folder })
   assert.equal(document.body.querySelector('.dcp-git-menu'), null, 'a second click closes the menu')
+  assert.equal(header.folder.getAttribute('aria-expanded'), 'false')
 })
 
 await checkAsync('hover, click, and arrow keys open the branch menu while the parent stays visible', async () => {
@@ -918,7 +1056,7 @@ await checkAsync('hover, click, and arrow keys open the branch menu while the pa
   assert.ok(document.body.querySelector('.dcp-git-menu'), 'the submenu must not unmount its parent menu')
   assert.equal(pop.style.left, '478px', 'the submenu opens tightly on the menu left')
   assert.equal(document.activeElement, trigger, 'hover must not steal focus from the parent action')
-  assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
+  assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog')
   assert.equal(trigger.getAttribute('aria-expanded'), 'true')
 
   trigger.click()
@@ -1036,7 +1174,7 @@ await checkAsync('periodic refresh preserves the menu, branch popup, and focused
   const pop = document.body.querySelector('.dcp-git-pop')
   assert.ok(pop)
 
-  let refresh = [...timers.entries()].filter(([, timer]) => timer.delay === 2000).at(-1)
+  let refresh = [...timers.entries()].filter(([, timer]) => timer.delay === 10000).at(-1)
   assert.ok(refresh, 'the open surface owns its periodic refresh')
   timers.delete(refresh[0])
   refresh[1].fn()
@@ -1052,7 +1190,7 @@ await checkAsync('periodic refresh preserves the menu, branch popup, and focused
 
   const branch = pop.querySelector('[data-branch="topic/login"]')
   branch.focus()
-  refresh = [...timers.entries()].filter(([, timer]) => timer.delay === 2000).at(-1)
+  refresh = [...timers.entries()].filter(([, timer]) => timer.delay === 10000).at(-1)
   assert.ok(refresh)
   timers.delete(refresh[0])
   refresh[1].fn()
@@ -1113,7 +1251,7 @@ await checkAsync('a timed-out action releases the single-flight guard', async ()
   const vnode = seam.GitButton({})
   vnode.props.onClick({ preventDefault() {}, stopPropagation() {}, currentTarget: trigger })
   for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve))
-  const periodic = [...timers.entries()].filter(([, timer]) => timer.delay === 2000).at(-1)
+  const periodic = [...timers.entries()].filter(([, timer]) => timer.delay === 10000).at(-1)
   if (periodic) {
     timers.delete(periodic[0])
   }
@@ -1121,7 +1259,7 @@ await checkAsync('a timed-out action releases the single-flight guard', async ()
   const deps = seam.deps()
   deps.act('gitPush', {}, '已推送', trigger)
   assert.equal(attempts, 1, 'the action has to reach the host once')
-  const firstTimeout = [...timers.entries()].filter(([, timer]) => timer.delay === 30000).at(-1)
+  const firstTimeout = [...timers.entries()].filter(([, timer]) => timer.delay === 150000).at(-1)
   assert.ok(firstTimeout, 'the hung action must have a deadline timer')
   timers.delete(firstTimeout[0])
   firstTimeout[1].fn()
@@ -1129,7 +1267,7 @@ await checkAsync('a timed-out action releases the single-flight guard', async ()
   await new Promise((resolve) => setImmediate(resolve))
   deps.act('gitPush', {}, '已推送', trigger)
   assert.equal(attempts, 2, 'gitBusy must not stay latched, or every later action is silently dropped')
-  const secondTimeout = [...timers.entries()].filter(([, timer]) => timer.delay === 30000).at(-1)
+  const secondTimeout = [...timers.entries()].filter(([, timer]) => timer.delay === 150000).at(-1)
   assert.ok(secondTimeout)
   timers.delete(secondTimeout[0])
   secondTimeout[1].fn()

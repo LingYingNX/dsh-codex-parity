@@ -8,6 +8,7 @@
 # 插件半段是逐字节比对（tests/package.test.mjs 对比 tar 内容与工作区拷贝），
 # 任何换行转换都会让测试在新克隆上失败 —— 必须禁用 text 处理
 DSH-插件工作台/01-插件-dsh-codex-parity/dist/** -text
+DSH-插件工作台/04-插件-dsh-codex-typography/dist/** -text
 *.tgz binary
 
 # Windows 侧脚本与文档保留 CRLF 友好

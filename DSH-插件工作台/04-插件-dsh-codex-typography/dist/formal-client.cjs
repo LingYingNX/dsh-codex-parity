@@ -40,7 +40,7 @@
       // Row chrome for the settings page this plugin owns.
       '.dct-settings-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;',
       'gap:24px;min-height:64px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dct-settings-label{font-size:14px}',
+        '.dct-settings-label{display:block;font-size:14px;cursor:pointer}',
       '.dct-settings-desc{margin-top:3px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5}',
 
       // —— reasoning body ——
@@ -176,13 +176,16 @@
         }, '推理正文恢复标题层级与次级强调，会话流改用统一的块间距；关闭后回到 DSH 原生排版。'),
         React.createElement('div', { key: 'row', className: 'dct-settings-row' }, [
           React.createElement('div', { key: 't' }, [
-            React.createElement('div', { key: 'l', className: 'dct-settings-label' }, '启用 Codex 排版'),
+            React.createElement('label', { key: 'l', className: 'dct-settings-label', htmlFor: 'dct-settings-enabled' }, '启用 Codex 排版'),
             React.createElement('div', { key: 'd', className: 'dct-settings-desc' },
               '只改推理行内部的字号/字重/颜色，以及推理行、过程行与回复正文之间的间距；回复正文字号不动。')
           ]),
           React.createElement('input', {
             key: 'c',
             type: 'checkbox',
+              id: 'dct-settings-enabled',
+              name: 'dct-codex-typography-enabled',
+            'aria-label': '启用 Codex 排版',
             checked: enabled,
             onChange: toggle
           })

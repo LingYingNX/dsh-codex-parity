@@ -264,6 +264,18 @@ check('registers its settings section', () => {
   assert.equal(found.options.id, 'codex-typography')
   assert.equal(typeof found.component, 'function')
 })
+check('settings switch is a labelled checkbox', () => {
+  const found = registrations.find((entry) => entry.options.name === 'settings.section')
+  const vnode = found.component()
+  const row = vnode.children.find((child) => child.props.className === 'dct-settings-row')
+  assert.equal(row.type, 'div')
+  const label = row.children[0].children.find((child) => child.type === 'label')
+  assert.equal(label.props.htmlFor, 'dct-settings-enabled', 'the label must target the checkbox')
+  const input = row.children.find((child) => child.type === 'input')
+  assert.equal(input.props.type, 'checkbox')
+  assert.equal(input.props.id, 'dct-settings-enabled')
+  assert.equal(input.props.name, 'dct-codex-typography-enabled')
+})
 check('switching it off leaves no rules behind', () => {
   const tag = styleTags[0]
   assert.ok(tag.textContent.includes('--dct-type-gap'), 'baseline: rules are present')

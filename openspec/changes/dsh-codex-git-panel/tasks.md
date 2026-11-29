@@ -3,7 +3,7 @@
 ## 1. Git-only 范围收敛
 
 - [x] 1.1 客户端重写为只含 Git 按钮 / 菜单 / 分支面板 / 提交弹窗 / toast；删除消息操作条、就地编辑重发、划词工具条、侧边栏提问 tab、会话行右键菜单与删除菜单项，以及对应 CSS 与状态
-- [x] 1.2 客户端只注册 `shell.overlay`；connection 晚到时重新采样；`package.json#dsh.client.inject` 收窄到 slots + connection
+- [x] 1.2 客户端注册 `shell.overlay` 与 `conversation.session.header.utilities`；connection 晚到时重新采样；`package.json#dsh.client.inject` 收窄到 slots + connection + ui-conversation
 - [x] 1.3 Host 只保留 `ping` 与 `gitState` / `gitCommit` / `gitPush` / `gitBranchSwitch` / `gitBranchCreate` / `gitInit`；删除 `forkAt`、`promptSession`、`readTail`、trash 四路由、`gitDiff` 及其辅助代码
 - [x] 1.4 测试同步：`host.test.mjs`、`host-integration.test.mjs`、`client-contract.test.mjs`、`package.test.mjs` 全部改为 Git-only 断言
 

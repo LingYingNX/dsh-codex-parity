@@ -6,15 +6,15 @@
  * artifact is what actually serves requests, not just what the unit tests mock.
  *
  * Usage:
- *   node tests/live-verify.mjs <origin> <token>
- *   node tests/live-verify.mjs http://127.0.0.1:4388 -yyZA9J-...
+ *   $env:DSH_TRUST_TOKEN='...'; node tests/live-verify.mjs <origin>
+ *   DSH_TRUST_TOKEN=... node tests/live-verify.mjs http://127.0.0.1:4388
  */
 
 const origin = process.argv[2]
-const token = process.argv[3]
+const token = process.env.DSH_TRUST_TOKEN
 
 if (origin === undefined || token === undefined) {
-  console.error('usage: node tests/live-verify.mjs <origin> <token>')
+  console.error('usage: DSH_TRUST_TOKEN=<token> node tests/live-verify.mjs <origin>')
   process.exit(2)
 }
 

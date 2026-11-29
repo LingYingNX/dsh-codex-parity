@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- 客户端只保留 Git 按钮、菜单、分支面板、提交弹窗与操作 toast；只注册 `shell.overlay`。
+- 客户端只保留 Git 按钮、菜单、分支面板、提交弹窗与操作 toast；注册 `shell.overlay` 与 `conversation.session.header.utilities`。
 - 删除客户端全部旧功能：消息操作条、就地编辑重发、划词工具条与引用胶囊、侧边栏提问 tab、会话行右键菜单与删除菜单项，以及对应 CSS 与状态。
 - Host 只保留 `ping`、`gitState`、`gitCommit`、`gitPush`、`gitBranchSwitch`、`gitBranchCreate`、`gitInit`；删除 `forkAt`、`promptSession`、`readTail`、`trashSession`、`listTrash`、`restoreTrash`、`purgeTrash`、`gitDiff` 及其辅助代码。
 - 菜单不展示文件列表与逐行 diff，只保留汇总行 `分支 +N -M` 与四个操作项；初始化 Git 在最后且已在仓库时置灰。

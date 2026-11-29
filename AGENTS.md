@@ -1,5 +1,5 @@
 <!-- Managed by agent: keep sections and order; edit content, not structure -->
-<!-- Last updated: 2026-11-24 | Last verified: 2026-11-24 -->
+<!-- Last updated: 2026-11-29 | Last verified: 2026-11-29 -->
 
 # AGENTS.md
 
@@ -15,7 +15,7 @@
 | `DSH-插件工作台/01-插件-dsh-codex-parity/` | 插件 `dsh-codex-parity` v0.2.0：会话头部 Git 按钮 + 提交 / 推送 / 切换分支 / 创建并切换 / 初始化仓库 | Node ESM（host）+ 自包含 CJS（client），零依赖、无构建步骤 |
 | `DSH-插件工作台/04-插件-dsh-codex-typography/` | 插件 `dsh-codex-typography` v0.1.0：只改推理行内部排版与块间距，带设置开关 | host 半段是空壳（仅为被 Loader 发现），逻辑全在 client CJS |
 | `DSH-插件工作台/02-隔离脚本/` | 用独立 `$DSH_HOME` 启动测试实例 | Windows PowerShell |
-| `openspec/` | spec-driven 变更：`changes/`（含 `archive/`）、`specs/`、`config.yaml` | OpenSpec CLI 1.14.1 |
+| `openspec/` | spec-driven 变更：`changes/`（含 `archive/`）、`specs/`、`config.yaml` | OpenSpec CLI 2.0.0 |
 | `artifacts/codex-src/` | 可选的 `openai/codex` 源码快照 | Rust / Bazel / pnpm / just |
 | `artifacts/tmp/` | 会话轨迹与取证中间件（如 `session-9559.jsonl`、profile 备份） | JSONL / 杂项 |
 
@@ -28,7 +28,7 @@
 | `01-插件-dsh-codex-parity` | 全量离线测试 | `npm test` | 数秒 |
 | `01-插件-dsh-codex-parity` | 单套件 | `node tests/host.test.mjs`、`node tests/host-integration.test.mjs`、`node tests/client-contract.test.mjs`、`node tests/package.test.mjs` | 数秒 |
 | `01-插件-dsh-codex-parity` | 重新打包 | `node scripts/pack.mjs` | <1s |
-| `01-插件-dsh-codex-parity` | 在线验证（需运行中的主机） | `node tests/live-verify.mjs <origin> <token>` | 需主机 |
+| `01-插件-dsh-codex-parity` | 在线验证（需运行中的主机） | `$env:DSH_TRUST_TOKEN='<token>'; node tests/live-verify.mjs <origin>` | 需主机 |
 | `04-插件-dsh-codex-typography` | 离线测试 | `npm test` | <1s |
 | `04-插件-dsh-codex-typography` | 重新打包 | `node scripts/pack.mjs` | <1s |
 
@@ -50,7 +50,7 @@ OpenSpec CLI：`openspec list --json` 看进行中 change、`openspec list --spe
 | `docs/ARCHITECTURE.md` | 系统总览、组件图、依赖规则、数据流、关键决策 —— 改动架构前先读 |
 | `docs/exec-plans/active/`、`completed/` | 执行计划归档目录 |
 | `scripts/verify-harness.sh` | harness 一致性校验器（引用是否失效、命令是否对上、CI 是否在位） |
-| `.github/workflows/harness-verify.yml` | 每个 PR / push 跑 harness 校验 + 插件离线测试 |
+| `.github/workflows/harness-verify.yml` | 每个 PR / push 跑 harness 校验 + 两个插件的 Node 24 离线测试 |
 
 本地跑校验（Windows 上没有 `bash`，用 Git 自带的）：
 
@@ -61,7 +61,7 @@ OpenSpec CLI：`openspec list --json` 看进行中 change、`openspec list --spe
 
 ```
 DSH-插件工作台/
-  00-交接说明.md                 2026-09-30 交接快照（修改前读 §2 约束）
+  00-交接说明.md                 2026-09-30 历史快照（只作背景，当前约束见 docs/ARCHITECTURE.md）
   给Codex的启动指令.md            历史启动指令
   01-插件-dsh-codex-parity/
     dist/formal-host.mjs         主机半段：7 个 Git RPC 路由（手写源码，非构建产物）
@@ -75,7 +75,7 @@ DSH-插件工作台/
   04-插件-dsh-codex-typography/
     dist/formal-client.cjs       推理排版规则 + 设置开关（手写源码）
     dist/formal-host.mjs         空壳主机半段（只为被 Loader 发现）
-    tests/client-contract.test.mjs  14 项断言，无测试框架
+    tests/                       客户端契约 + 发布包一致性测试，无测试框架
 openspec/                      changes/ 与 specs/
 artifacts/codex-src/            openai/codex 快照（d420560，2026-09-30）
 ```
@@ -108,18 +108,20 @@ artifacts/codex-src/            openai/codex 快照（d420560，2026-09-30）
 | 需要一条命令跑起来 | 用 PowerShell 原生语法（`-LiteralPath`、`2>$null`、`Select-String`）；路径含中文与空格 |
 | 回复语言 | 中文；tool/API 名称保留英文 |
 
-## Codebase State（2026-11-24 核实）
+## Codebase State（2026-11-29 核实）
 
 - 两个插件的功能与限制以各自 `README.md` 和当前源码为准；安装状态与隔离 home 状态需现场核实。
 - `00-交接说明.md` / `给Codex的启动指令.md` 是历史快照，功能、测试数量和绝对路径均可能过时。
 - OpenSpec 包含 `dsh-codex-git-panel`、`dsh-codex-git-panel-slots` 和 `dsh-reasoning-parity` 三个 change；规格与当前实现有差异时先核实需求，不擅自删除要求。
+- `dsh-reasoning-parity` 的“未展开推理只呈现单行摘要”仍未实现，change 保留未完成 task 6.1，不能按已完成归档。
 
 ## Boundaries
 
 **Always**
 - 改完跑对应测试并贴出命令输出，不凭「应该没问题」交付。
-- 修改前先读 `00-交接说明.md` §2 的约束。
+- 修改前先读 `docs/ARCHITECTURE.md` 和对应插件的 `README.md`；`00-交接说明.md` 只作历史背景。
 - 用 `-LiteralPath` 处理含中文/空格的路径。
+- **Changelog:** 仓库没有 `CHANGELOG.md`；发布提交后用 `gh release create --generate-notes` 从合并提交生成 GitHub Release notes。
 
 **Ask First**
 - 新增依赖，或改动 `engines.dsh` 版本区间。
@@ -134,9 +136,7 @@ artifacts/codex-src/            openai/codex 快照（d420560，2026-09-30）
 本仓库**不跟踪** `artifacts/` 下的任何内容（上游快照与会话轨迹都在 `.gitignore` 里），
 所以下面这些 scoped 规则文件只存在于本地工作副本，干净克隆里没有：
 
-| 本地路径（未跟踪） | 说明 |
-|------|------|
-| `artifacts/codex-src/AGENTS.md` | 上游 `openai/codex` 自带规则，改那边的代码时必读 |
-| `artifacts/codex-src/codex-rs/tui/src/bottom_pane/AGENTS.md` | 上游 TUI 底部面板规则 |
+- [`artifacts/codex-src/AGENTS.md`](./artifacts/codex-src/AGENTS.md)：上游 `openai/codex` 自带规则，改那边的代码时必读。
+- [`artifacts/codex-src/codex-rs/tui/src/bottom_pane/AGENTS.md`](./artifacts/codex-src/codex-rs/tui/src/bottom_pane/AGENTS.md)：上游 TUI 底部面板规则。
 
 > 根文件与 scoped 文件冲突时，以最近的 `AGENTS.md` 为准。

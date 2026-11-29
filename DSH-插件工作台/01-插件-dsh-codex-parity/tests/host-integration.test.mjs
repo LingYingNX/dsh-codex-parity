@@ -192,15 +192,10 @@ try {
     assert.equal(result.value.hasRemote, false)
     assert.equal(result.value.hasUpstream, false)
     assert.equal(result.value.ahead, 0)
-    assert.equal(result.value.detailVersion, 1)
-    assert.equal(typeof result.value.generatedAt, 'number')
     assert.equal(result.value.project.name, basename(repo))
     assert.equal(result.value.project.root, repo.replace(/\\/g, '/'))
     assert.equal(result.value.project.cwd, repo.replace(/\\/g, '/'))
     assert.equal(result.value.project.relativeCwd, '')
-    assert.deepEqual(result.value.files, [])
-    assert.equal(result.value.detail.filesIncluded, true)
-    assert.equal(result.value.detail.totalFiles, 0)
   })
   await check('rejects an empty commit message', async () => {
     const result = await callRoute(harness.routes, 'gitCommit', { sessionId: 'session-git-1', message: '   ' })
@@ -214,29 +209,6 @@ try {
     const before = await callRoute(harness.routes, 'gitState', { sessionId: 'session-git-1' })
     assert.equal(before.ok, true, before.ok ? '' : before.error.message)
     assert.deepEqual(before.value.totals, { n: 2, add: 3, del: 1 })
-    assert.deepEqual(before.value.counts, { total: 2, staged: 1, unstaged: 1 })
-    const modified = before.value.files.find((file) => file.path === 'file.txt')
-    assert.deepEqual(modified, {
-      path: 'file.txt',
-      oldPath: null,
-      status: 'modified',
-      code: ' M',
-      index: ' ',
-      worktree: 'M',
-      staged: false,
-      unstaged: true,
-      add: 1,
-      del: 1,
-      binary: false
-    })
-    const added = before.value.files.find((file) => file.path === 'added 中文.txt')
-    assert.equal(added.status, 'added')
-    assert.equal(added.code, 'A ')
-    assert.equal(added.staged, true)
-    assert.equal(added.unstaged, false)
-    assert.equal(added.add, 2)
-    assert.equal(added.del, 0)
-    assert.equal(added.binary, false)
     const result = await callRoute(harness.routes, 'gitCommit', { sessionId: 'session-git-1', message: 'update' })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.equal(result.value.totals.n, 0)
@@ -379,27 +351,13 @@ try {
   await run('git', ['-C', statsRepo, 'commit', '-m', 'rename source'])
   const statsHarness = makeCtx({ sessions: [await makeSession('session-stats', statsRepo)] })
   host.apply(statsHarness.ctx)
-  await check('maps a modified staged rename to its new path and exact line counts', async () => {
+  await check('counts a modified staged rename exactly once', async () => {
     await run('git', ['-C', statsRepo, 'mv', '重命名 前.txt', '重命名 后.txt'])
     await writeFile(join(statsRepo, '重命名 后.txt'), `${originalLines}line 10\n`, 'utf8')
     await run('git', ['-C', statsRepo, 'add', '-A'])
     const result = await callRoute(statsHarness.routes, 'gitState', { sessionId: 'session-stats' })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.deepEqual(result.value.totals, { n: 1, add: 1, del: 0 })
-    assert.equal(result.value.files.length, 1)
-    assert.deepEqual(result.value.files[0], {
-      path: '重命名 后.txt',
-      oldPath: '重命名 前.txt',
-      status: 'renamed',
-      code: 'R ',
-      index: 'R',
-      worktree: ' ',
-      staged: true,
-      unstaged: false,
-      add: 1,
-      del: 0,
-      binary: false
-    })
   })
   await check('marks binary additions without inventing line counts', async () => {
     await writeFile(join(statsRepo, 'binary.dat'), Buffer.from([0, 1, 2, 3]))
@@ -407,11 +365,6 @@ try {
     const result = await callRoute(statsHarness.routes, 'gitState', { sessionId: 'session-stats' })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.deepEqual(result.value.totals, { n: 2, add: 1, del: 0 })
-    const binary = result.value.files.find((file) => file.path === 'binary.dat')
-    assert.equal(binary.status, 'added')
-    assert.equal(binary.binary, true)
-    assert.equal(binary.add, 0)
-    assert.equal(binary.del, 0)
   })
   await check('reports a failed git status instead of showing a clean tree', async () => {
     const previousIndex = process.env.GIT_INDEX_FILE
@@ -451,13 +404,6 @@ try {
       assert.equal(result.ok, true, result.ok ? '' : result.error.message)
       assert.equal(result.value.branch, 'main')
       assert.deepEqual(result.value.totals, { n: 2, add: 2, del: 0 })
-      const normal = result.value.files.find((file) => file.path === 'normal-untracked.txt')
-      assert.equal(normal.add, 2)
-      const reserved = result.value.files.find((file) => file.path === 'nul')
-      assert.deepEqual(
-        { add: reserved.add, del: reserved.del, status: reserved.status },
-        { add: 0, del: 0, status: 'untracked' }
-      )
     } finally {
       await unlink(reservedPath)
     }
@@ -483,15 +429,6 @@ try {
     assert.equal(result.value.project.name, basename(cwdRepo))
     assert.equal(result.value.project.root, cwdRepo.replace(/\\/g, '/'))
     assert.equal(result.value.project.relativeCwd, 'nested')
-    assert.deepEqual(
-      result.value.files
-        .map((file) => [file.path, file.status, file.add])
-        .sort((left, right) => left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0),
-      [
-        ['nested/sub untracked.txt', 'untracked', 2],
-        ['root untracked.txt', 'untracked', 1]
-      ]
-    )
   })
 
   const manyRepo = join(sandbox, 'many-untracked-repo')
@@ -507,37 +444,35 @@ try {
   const manyHarness = makeCtx({ sessions: [await makeSession('session-many-untracked', manyRepo)] })
   host.apply(manyHarness.ctx)
   await check('counts a multi-file untracked set in one state request', async () => {
-    const summary = await callRoute(manyHarness.routes, 'gitState', {
-      sessionId: 'session-many-untracked',
-      includeFiles: false,
-      fileLimit: 5
-    })
-    assert.equal(summary.ok, true, summary.ok ? '' : summary.error.message)
-    assert.deepEqual(summary.value.totals, { n: 32, add: 64, del: 0 })
-    assert.deepEqual(summary.value.files, [])
-    assert.deepEqual(summary.value.detail, {
-      filesIncluded: false,
-      fileLimit: 5,
-      totalFiles: 32,
-      returnedFiles: 0,
-      truncated: false,
-      omittedFiles: 32
-    })
     const result = await callRoute(manyHarness.routes, 'gitState', {
-      sessionId: 'session-many-untracked',
-      fileLimit: 5
+      sessionId: 'session-many-untracked'
     })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.deepEqual(result.value.totals, { n: 32, add: 64, del: 0 })
-    assert.equal(result.value.files.length, 5)
-    assert.deepEqual(result.value.detail, {
-      filesIncluded: true,
-      fileLimit: 5,
-      totalFiles: 32,
-      returnedFiles: 5,
-      truncated: true,
-      omittedFiles: 27
+  })
+
+  const hugeRepo = join(sandbox, 'huge-untracked-repo')
+  await run('git', ['init', '--initial-branch=main', hugeRepo])
+  await writeFile(join(hugeRepo, 'tracked.txt'), 'base\n', 'utf8')
+  await run('git', ['-C', hugeRepo, 'add', '-A'])
+  await run('git', ['-C', hugeRepo, 'commit', '-m', 'base'])
+  for (let index = 0; index < 1000; index += 1) {
+    await writeFile(
+      join(hugeRepo, `untracked file ${String(index).padStart(4, '0')} with a long name.txt`),
+      'one\ntwo\n',
+      'utf8'
+    )
+  }
+  const hugeHarness = makeCtx({
+    sessions: [await makeSession('session-huge-untracked', hugeRepo)]
+  })
+  host.apply(hugeHarness.ctx)
+  await check('batches a large untracked set instead of dropping its line counts', async () => {
+    const result = await callRoute(hugeHarness.routes, 'gitState', {
+      sessionId: 'session-huge-untracked'
     })
+    assert.equal(result.ok, true, result.ok ? '' : result.error.message)
+    assert.deepEqual(result.value.totals, { n: 1000, add: 2000, del: 0 })
   })
 
   const unbornRepo = join(sandbox, 'unborn-repo')
@@ -553,14 +488,6 @@ try {
     const result = await callRoute(unbornHarness.routes, 'gitState', { sessionId: 'session-unborn-stats' })
     assert.equal(result.ok, true, result.ok ? '' : result.error.message)
     assert.deepEqual(result.value.totals, { n: 2, add: 7, del: 0 })
-    assert.deepEqual(result.value.counts, { total: 2, staged: 1, unstaged: 1 })
-    assert.deepEqual(
-      result.value.files.map((file) => [file.path, file.status, file.staged, file.add]),
-      [
-        ['staged.txt', 'added', true, 4],
-        ['untracked.txt', 'untracked', false, 3]
-      ]
-    )
   })
 
   console.log('\n== explicit upstream push ==')
@@ -627,14 +554,11 @@ try {
     const before = await callRoute(plainHarness.routes, 'gitState', { sessionId: 'session-plain-1' })
     assert.equal(before.ok, true, before.ok ? '' : before.error.message)
     assert.equal(before.value.isRepo, false)
-    assert.equal(before.value.state, 'no-repo')
     assert.equal(before.value.project.name, basename(plainDir))
     assert.equal(before.value.project.root, null)
     assert.equal(before.value.project.relativeCwd, '')
     assert.equal(before.value.hasUpstream, false)
     assert.equal(before.value.ahead, 0)
-    assert.deepEqual(before.value.files, [])
-    assert.equal(before.value.detail.totalFiles, 0)
     const init = await callRoute(plainHarness.routes, 'gitInit', { sessionId: 'session-plain-1' })
     assert.equal(init.ok, true, init.ok ? '' : init.error.message)
     assert.equal(init.value.isRepo, true)
@@ -655,6 +579,15 @@ try {
     const again = await callRoute(plainHarness.routes, 'gitInit', { sessionId: 'session-plain-1' })
     assert.equal(again.ok, false)
     assert.equal(again.error.code, 'already-repo')
+  })
+
+  const missingDir = join(sandbox, 'removed-project')
+  const missingHarness = makeCtx({ sessions: [await makeSession('session-missing-1', missingDir)] })
+  host.apply(missingHarness.ctx)
+  await check('a session whose directory disappeared is an error, not a no-repo menu', async () => {
+    const result = await callRoute(missingHarness.routes, 'gitState', { sessionId: 'session-missing-1' })
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'unavailable')
   })
 
   console.log('\n== activation without a connection service ==')
@@ -681,20 +614,6 @@ try {
   await check('an unregistered non-Git method has no route at all', async () => {
     assert.equal(harness.routes.has('/api/trashSession'), false)
     assert.equal(harness.routes.has('/api/forkAt'), false)
-  })
-  await check('validates detailed-state options before reading the repository', async () => {
-    const badBoolean = await callRoute(harness.routes, 'gitState', {
-      sessionId: 'session-git-1',
-      includeFiles: 'yes'
-    })
-    assert.equal(badBoolean.ok, false)
-    assert.equal(badBoolean.error.code, 'invalid-request')
-    const badLimit = await callRoute(harness.routes, 'gitState', {
-      sessionId: 'session-git-1',
-      fileLimit: 501
-    })
-    assert.equal(badLimit.ok, false)
-    assert.equal(badLimit.error.code, 'invalid-request')
   })
   await check('a registered route never throws, it returns a coded envelope', async () => {
     const result = await callRoute(harness.routes, 'gitState', { sessionId: '../evil' })

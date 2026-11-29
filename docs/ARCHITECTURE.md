@@ -17,7 +17,7 @@
 | 排版插件主机半段 | 空 `apply()`，仅让 Loader 发现 bundle | `DSH-插件工作台/04-插件-dsh-codex-typography/dist/formal-host.mjs` |
 | 排版插件客户端半段 | 在推理作用域内覆盖标题、颜色、代码块与块间距，并提供设置开关 | `DSH-插件工作台/04-插件-dsh-codex-typography/dist/formal-client.cjs` |
 | 排版插件测试 | 客户端契约与发布包一致性 | `DSH-插件工作台/04-插件-dsh-codex-typography/tests/` |
-| 打包器 | 两个插件各自用零依赖 ustar+gzip 写出可安装 `.tgz` | `DSH-插件工作台/*/scripts/pack.mjs` |
+| 打包器 | 根目录的零依赖 ustar+gzip 打包器；各插件只传目录和输出名 | `scripts/pack-plugin.mjs`、`DSH-插件工作台/*/scripts/pack.mjs` |
 | 隔离运行脚本 | 以 `E:\dsh-test-home` 启动 `D:\DSH NEXT\DSH NEXT.exe` 的 CLI 或 GUI 测试实例 | `DSH-插件工作台/02-隔离脚本/` |
 | 契约与变更 | 记录 Git 面板和推理排版的 proposal、design、spec 与 tasks | `openspec/` |
 | Harness 验证 | 校验根索引、结构、引用与 CI 契约 | `scripts/verify-harness.sh`、`.github/workflows/harness-verify.yml` |
@@ -41,7 +41,7 @@ header utilities slot
   -> ctx.rpc.call("git*")
   -> formal-host.mjs: session cwd validation + child_process git
   -> { ok, value } or coded error
-  -> menu state refresh / toast
+  -> menu state refresh (open + 10s while visible + after actions) / toast
 ```
 
 排版：
@@ -57,7 +57,8 @@ settings.section + localStorage
 
 ```text
 package.json#files
-  -> scripts/pack.mjs staging
+  -> scripts/pack.mjs (plugin wrapper)
+  -> scripts/pack-plugin.mjs staging
   -> release/*.tgz
   -> tests/package.test.mjs extraction + byte comparison
 ```
@@ -65,7 +66,7 @@ package.json#files
 ## Implementation Status
 
 - `dsh-codex-typography` 当前只实现推理作用域内的 CSS 与设置开关。
-- `openspec/changes/dsh-reasoning-parity/specs/transcript-presentation/spec.md` 中的“推理在未展开时只呈现单行摘要”仍是有效规格，但当前插件没有实现，也没有自动化测试覆盖；不能将这项能力标记为已完成。
+- `openspec/changes/dsh-reasoning-parity/specs/transcript-presentation/spec.md` 中的“推理在未展开时只呈现单行摘要”仍是有效规格，但当前插件没有实现，也没有自动化测试覆盖；该 change 已保留未完成 task 6.1，不能归档为已完成。
 - 在实现与测试补齐前，保留既有规格原文，不以 CSS 排版功能代替摘要行为。
 
 ## Key Decisions

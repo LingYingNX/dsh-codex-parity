@@ -13,7 +13,7 @@
 
 ## 3. 设置开关与降级
 
-- [x] 3.1 在设置页增加「Codex 排版」开关，沿用现有偏好键（`dsh-codex-parity.preferences.v1`）并在启动时应用；关闭时从注入的样式表里去掉排版规则（实测行为与「移除样式节点」等价：关闭后页面不再承载任何本能力的样式），无需重载；验证：`node tests/client-contract.test.mjs` 覆盖开关的读写与样式表内容切换。
+- [x] 3.1 在设置页增加「Codex 排版」开关，使用 `dsh-codex-typography.preferences.v1` 并在启动时应用；关闭时从注入的样式表里去掉排版规则（实测行为与「移除样式节点」等价：关闭后页面不再承载任何本能力的样式），无需重载；验证：`node tests/client-contract.test.mjs` 覆盖开关的读写与样式表内容切换。
 - [x] 3.2 实现并测试降级路径：锚点缺失时 DOM 层直接返回，样式规则对不存在的选择器不产生副作用，且不抛异常；验证：在 `tests/client-contract.test.mjs` 用一份不含锚点的 DOM 断言不抛、且不注入新节点。
 - [x] 3.3 在 `README.md` 记录已知限制：规则依赖宿主内部数据属性与 CSS 变量，DSH 升级后可能失效，失效时按原生排版渲染；验证：README 的限制描述与实际依赖的锚点清单一致。
 
@@ -27,3 +27,7 @@
 
 - [x] 5.1 新建 `DSH-插件工作台/04-插件-dsh-codex-typography`：空主机半段（只为进宿主 Loader）+ 客户端半段（排版唯一职责），补齐 `package.json` / `cordis.patch.yml` / 打包器 / README / LICENSE；验证：`node tests/client-contract.test.mjs` 14 项全绿，`node scripts/pack.mjs` 产出 7.6 KB 的 tgz。
 - [x] 5.2 从 `dsh-codex-parity` 移除排版实现（`TYPOGRAPHY_CSS` 样式块、`codexTypography` 偏好项、设置行、对应契约测试与 README 章节）；验证：`npm test` 四套 40/26/27/22 全绿，且 `dist/` 与 `README.md` 中不再出现 `typography` / `dcp-type-gap` / `Codex 排版`。
+
+## 6. 未完成：未展开推理的单行摘要
+
+- [ ] 6.1 按规格实现“推理未展开时只呈现单行摘要”，运行中随新段落更新、结束后保持收起；验证：真实会话视图与自动化测试均覆盖，不能只靠 CSS 排版代替。

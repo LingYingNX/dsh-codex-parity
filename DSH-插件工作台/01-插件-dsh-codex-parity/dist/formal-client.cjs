@@ -28,20 +28,20 @@
     //#region styles
 
     var CSS = [
+      '.dcp-toast-live{position:fixed;left:0;top:0;width:0;height:0;overflow:visible}',
       '.dcp-toast{position:fixed;left:50%;bottom:28px;z-index:2147483000;transform:translateX(-50%);',
       'display:flex;align-items:center;gap:12px;max-width:min(600px,calc(100vw - 32px));',
       'padding:10px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;',
       'background:var(--dsw-alias-bg-elevated,var(--dsw-alias-bg-base));',
       'color:var(--dsw-alias-label-primary);font-family:"思源黑体 Light","思源黑体","Source Han Sans SC","Source Han Sans Medium","Noto Sans SC","Microsoft YaHei",sans-serif;font-weight:300;font-size:15.6px;line-height:1.5;',
       'box-shadow:0 8px 30px rgba(0,0,0,.22)}',
-      '.dcp-toast[data-tone="error"]{border-color:var(--dsw-alias-error,var(--dsw-alias-border-l2))}',
+      '.dcp-toast[data-tone="error"]{border-color:var(--dsw-alias-state-error-primary,var(--dsw-alias-border-l2))}',
       '.dcp-git-btn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;margin-right:8px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:none;color:var(--dsw-alias-label-primary);font-family:"思源黑体 Light","思源黑体","Source Han Sans SC","Source Han Sans Medium","Noto Sans SC","Microsoft YaHei",sans-serif;font-weight:300;font-size:13.2px;line-height:16px;cursor:pointer}',
       '.dcp-git-btn:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l1,var(--dsw-alias-border-l2))}',
-      '.dcp-git-summary{display:flex;align-items:baseline;gap:6px;padding:7px 8px;border-bottom:1px solid #EFF1EF;font-family:"思源黑体 Light","思源黑体","Source Han Sans SC","Source Han Sans Medium","Noto Sans SC","Microsoft YaHei",sans-serif;font-weight:300;font-size:13.2px;line-height:1.2;color:#15181A;white-space:nowrap}',
       '.dcp-git-branch{font-weight:400;overflow:hidden;text-overflow:ellipsis}',
       '.dcp-git-counts{display:flex;align-items:baseline;gap:5px;margin-left:auto;font-size:12px}',
-      '.dcp-git-add{color:#1F7A44}',
-      '.dcp-git-del{color:#C93B32}',
+      '.dcp-git-add{color:var(--dsw-alias-label-secondary,inherit)}',
+      '.dcp-git-del{color:var(--dsw-alias-label-secondary,inherit)}',
       // Width must stay in step with GIT_PANEL_WIDTH: the CSS sizes the panel,
       // the constant keeps it inside the viewport when it is placed.
       '.dcp-git-menu{position:fixed;z-index:2147483004;width:168px;padding:4px;border:1px solid #E3E6E4;border-radius:12px;background:#FFFFFF;',
@@ -49,13 +49,11 @@
       '.dcp-git-menu-title{padding:6px 8px 2px;font-size:12px;line-height:1.2;color:#8A9094;font-family:inherit}',
       '.dcp-git-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:13.2px;line-height:1.25;color:#15181A;cursor:pointer;text-align:left}',
       '.dcp-git-item:hover:not(:disabled){background:#F1F4F1}',
-      '.dcp-git-item[data-primary="1"]{color:#3F6212}',
-      '.dcp-git-item[data-primary="1"]:hover{background:rgba(184,224,99,.14)}',
       '.dcp-git-item:disabled{color:rgba(118,126,129,.55);cursor:not-allowed}',
       '.dcp-git-hint{flex:none;font-size:10.8px;color:#8A9094}',
       '.dcp-git-item:disabled .dcp-git-hint{color:rgba(118,126,129,.55)}',
       '.dcp-git-icon{flex:none;display:block;opacity:.75}',
-      '.dcp-git-btext{min-width:0}',
+      '.dcp-git-btext{min-width:0;flex:1}',
       '.dcp-git-check{flex:none;display:flex;color:#3F6212}',
       '.dcp-git-brow[data-disabled="1"] .dcp-git-check{color:#9AA0A3}',
       '.dcp-git-pop{position:fixed;z-index:2147483004;width:168px;padding:4px;border:1px solid #E3E6E4;border-radius:12px;background:#FFFFFF;',
@@ -69,11 +67,11 @@
       '.dcp-git-brow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border:0;border-radius:6px;background:transparent;font:inherit;cursor:pointer;text-align:left}',
       '.dcp-git-brow:hover{background:#F1F4F1}',
       '.dcp-git-brow[data-disabled="1"]{cursor:not-allowed;color:#767E81}',
-      '.dcp-git-bname{font-family:inherit;font-size:13.2px;color:#15181A}',
+      '.dcp-git-bname{display:block;font-family:inherit;font-size:13.2px;color:#15181A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.dcp-git-brow[data-on="1"] .dcp-git-bname{color:#3F6212;font-weight:300}',
       '.dcp-git-bnote{display:block;font-size:10.8px;color:#8A9094;margin-top:1px;line-height:1.3}',
       '.dcp-git-empty{padding:8px;text-align:center;font-size:12.6px;color:#8A9094}',
-      '.dcp-git-backdrop{position:fixed;inset:0;z-index:2147483005;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}',
+      '.dcp-git-backdrop{position:fixed;inset:0;z-index:2147483005;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);overflow:auto;overscroll-behavior:contain}',
       '.dcp-git-dialog{width:300px;border:1px solid #E3E6E4;border-radius:12px;background:#FFFFFF;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,20,.04),0 24px 44px -18px rgba(16,24,20,.24);font-family:"思源黑体 Light","思源黑体","Source Han Sans SC","Source Han Sans Medium","Noto Sans SC","Microsoft YaHei",sans-serif;font-weight:300}',
       '.dcp-git-dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid #EFF1EF;font-size:13.8px;line-height:1.3;font-weight:400}',
       '.dcp-git-dbody{padding:12px;display:flex;flex-direction:column;gap:10px}',
@@ -95,16 +93,12 @@
       '.dcp-git-actions,.dcp-git-changes,.dcp-git-pop{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:14px;background:var(--dsw-alias-bg-elevated,#24272d);box-shadow:0 12px 32px #0003;color:var(--dsw-alias-label-primary,#eee)}',
       '.dcp-git-actions{padding:6px 0 0;border:0;border-top:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:0;box-shadow:none;background:transparent}',
       '.dcp-git-changes{min-width:0;padding:10px;max-height:min(65vh,480px);overflow:auto}',
-      '.dcp-git-summary{border-color:var(--dsw-alias-border-l2,#42454c);color:var(--dsw-alias-label-primary,#eee)}',
-      '.dcp-git-heading{color:var(--dsw-alias-label-secondary,#a7a8ae);font-size:12px;margin:0 0 10px}',
-      '.dcp-git-project{display:flex;gap:8px;align-items:center;padding:7px;border-radius:6px;background:var(--dsw-alias-bg-hover,rgba(128,128,128,.15));font-size:13.2px}',
+      '.dcp-git-project{display:flex;gap:8px;align-items:center;padding:7px;border-radius:6px;background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.15));font-size:13.2px}',
       '.dcp-git-project-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.dcp-git-files-title{margin:16px 6px 7px;color:var(--dsw-alias-label-secondary,#a7a8ae);font-size:12px}',
-      '.dcp-git-file{display:flex;gap:7px;align-items:center;padding:5px 6px;font-size:12px}',
-      '.dcp-git-file-path{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.dcp-git-file-status{flex:none;color:var(--dsw-alias-label-secondary,#aaa)}',
       '.dcp-git-item,.dcp-git-bname{color:var(--dsw-alias-label-primary,#eee)}',
-      '.dcp-git-item:hover:not(:disabled),.dcp-git-brow:hover{background:var(--dsw-alias-bg-hover,rgba(128,128,128,.15))}',
+      '.dcp-git-item:hover:not(:disabled),.dcp-git-brow:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.15))}',
       '.dcp-git-pop{width:min(290px,calc(100vw - 20px));padding:8px}',
       '@media(max-width:480px){.dcp-git-changes{max-height:60vh}}',
       '.dcp-git-search{background:transparent;color:inherit;border-color:var(--dsw-alias-border-l2,#42454c)}',
@@ -118,7 +112,7 @@
       '.dcp-git-pop{animation:dcp-pop-in .16s cubic-bezier(.2,.8,.2,1) both}',
       '@keyframes dcp-menu-in{from{opacity:0;transform:translateY(-3px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}',
       '@keyframes dcp-pop-in{from{opacity:0;transform:translateX(5px) scale(.985)}to{opacity:1;transform:translateX(0) scale(1)}}',
-      '@media(prefers-reduced-motion:reduce){.dcp-git-menu,.dcp-git-pop{animation:none}}',
+      // Reduced-motion overrides live at the end so they also cover the transitions below.
       '.dcp-git-changes{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}',
       '.dcp-git-actions{padding:0}',
       '.dcp-git-project{border-radius:0;padding:9px 10px}',
@@ -129,7 +123,7 @@
       '.dcp-git-search:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-label-secondary,#aaa) 22%,transparent)}',
       '.dcp-git-menu-title{padding:6px 10px 2px}',
       '.dcp-git-list{margin:0;padding:0 0 6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}',
-      '.dcp-git-create{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:8px;background:var(--dsw-alias-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,#eee);font-size:13.2px;font-weight:400;transition:background-color .14s ease,border-color .14s ease,transform .14s ease}',
+      '.dcp-git-create{display:flex;align-items:center;justify-content:center;gap:8px;width:auto;margin:8px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2,#42454c);border-radius:8px;background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,#eee);font-size:13.2px;font-weight:400;transition:background-color .14s ease,border-color .14s ease,transform .14s ease}',
       '.dcp-git-create:hover{background:var(--dsw-alias-bg-elevated,#2c2f36);border-color:var(--dsw-alias-label-secondary,#aaa)}',
       '.dcp-git-create:active{transform:scale(.985)}',
       '.dcp-git-create-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;background:var(--dsw-alias-bg-base,#1c1e23);color:var(--dsw-alias-label-primary,#eee);font-size:15.6px;line-height:1}',
@@ -137,7 +131,22 @@
       '.dcp-git-item,.dcp-git-bname,.dcp-git-search,.dcp-git-create,.dcp-git-project{font-size:13.2px;font-weight:400}',
       '.dcp-git-hint,.dcp-git-bnote,.dcp-git-files-title,.dcp-git-menu-title,.dcp-git-counts{font-size:12px}',
       '.dcp-git-dialog{box-sizing:border-box;width:min(300px,calc(100vw - 20px));font-family:inherit;font-weight:400}',
-      '.dcp-git-error{color:var(--dsw-alias-error,#d33);font-size:12px;overflow-wrap:anywhere}'
+      '.dcp-git-dialog{background:var(--dsw-alias-bg-elevated,#24272d);border-color:var(--dsw-alias-border-l2,#42454c);color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-dhead,.dcp-git-dfoot{border-color:var(--dsw-alias-border-l2,#42454c)}',
+      '.dcp-git-dfoot{background:var(--dsw-alias-bg-base,#1c1e23)}',
+      '.dcp-git-field label{color:var(--dsw-alias-label-secondary,#a7a8ae)}',
+      '.dcp-git-field input,.dcp-git-field select{background:var(--dsw-alias-bg-base,#1c1e23);border-color:var(--dsw-alias-border-l2,#42454c);color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-field input:focus,.dcp-git-field select:focus{border-color:var(--dsw-alias-label-secondary,#aaa)}',
+      '.dcp-git-field input:focus-visible,.dcp-git-field select:focus-visible{outline:2px solid var(--dsw-alias-label-secondary,#aaa);outline-offset:1px}',
+      '.dcp-git-warn{background:var(--dsw-alias-bg-base,#1c1e23);border-color:var(--dsw-alias-border-l2,#42454c);color:var(--dsw-alias-label-secondary,#a7a8ae)}',
+      '.dcp-git-ask{color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-btn2{background:transparent;border-color:var(--dsw-alias-border-l2,#42454c);color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-btn2:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.15))}',
+      '.dcp-git-x{color:var(--dsw-alias-label-secondary,#aaa)}',
+      '.dcp-git-x:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.15));color:var(--dsw-alias-label-primary,#eee)}',
+      '.dcp-git-dialog button:focus-visible{outline:2px solid var(--dsw-alias-label-secondary,#aaa);outline-offset:2px}',
+      '@media(prefers-reduced-motion:reduce){.dcp-git-menu,.dcp-git-pop{animation:none}.dcp-git-item,.dcp-git-brow,.dcp-git-search,.dcp-git-create{transition:none}.dcp-git-create:active{transform:none}}',
+      '.dcp-git-error{color:var(--dsw-alias-state-error-primary,#d33);font-size:12px;overflow-wrap:anywhere}'
     ].join('')
 
     // The stylesheet's identity, in the two attributes the host ecosystem uses:
@@ -214,6 +223,8 @@
 
     /** How long one host call may take before it is treated as lost. */
     var RPC_DEADLINE_MS = 30000
+    var GIT_ACTION_DEADLINE_MS = 150000
+    var GIT_REFRESH_INTERVAL_MS = 10000
 
     /**
      * Race a host call against a deadline.
@@ -223,11 +234,12 @@
      * call used to present as a dead button, with every later action dropped by the
      * `gitBusy` guard. Failing on a deadline turns both back into a visible error.
      */
-    function withDeadline(promise, method) {
+    function withDeadline(promise, method, deadlineMs) {
+      var timeout = deadlineMs === undefined ? RPC_DEADLINE_MS : deadlineMs
       return new Promise(function (resolve, reject) {
         var timer = globalThis.setTimeout(function () {
           reject(new Error('宿主无响应（' + method + '）'))
-        }, RPC_DEADLINE_MS)
+        }, timeout)
         promise.then(function (value) {
           globalThis.clearTimeout(timer)
           resolve(value)
@@ -238,7 +250,7 @@
       })
     }
 
-    function rpcCall(method, payload) {
+    function rpcCall(method, payload, deadlineMs) {
       var connection = state.connection
       if (connection === null || connection.rpc === undefined) {
         return Promise.reject(new Error('连接尚未就绪'))
@@ -266,7 +278,7 @@
           }
         }
         return result
-      }), method)
+      }), method, deadlineMs)
     }
 
     //#endregion
@@ -295,12 +307,16 @@
       var current = useSnapshot(function (snapshot) {
         return snapshot.toast
       })
-      if (current === null) return null
-      return React.createElement('div', {
+      var toast = current === null ? null : React.createElement('div', {
         className: 'dcp-toast',
-        'data-tone': current.tone,
-        role: current.tone === 'error' ? 'alert' : 'status'
+        'data-tone': current.tone
       }, React.createElement('span', null, current.message))
+      return React.createElement('div', { className: 'dcp-toast-live' },
+        React.createElement('div', { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' },
+          current !== null && current.tone !== 'error' ? toast : null),
+        React.createElement('div', { role: 'alert', 'aria-live': 'assertive', 'aria-atomic': 'true' },
+          current !== null && current.tone === 'error' ? toast : null)
+      )
     }
 
     //#endregion
@@ -330,6 +346,8 @@
     var gitPop = null
     var gitDialog = null
     var gitStateData = null
+    var gitStateCache = null
+    var gitRefreshFailures = 0
     var gitBusy = false
     var gitBinding = null
     var gitRequestId = 0
@@ -380,7 +398,7 @@
 
     function gitIcon(name, size) {
       var box = size || 14
-      return '<svg width="' + box + '" height="' + box + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (GIT_ICONS[name] || '') + '</svg>'
+        return '<svg width="' + box + '" height="' + box + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (GIT_ICONS[name] || '') + '</svg>'
     }
 
     /**
@@ -405,8 +423,17 @@
       })
     }
 
+      /** Keep the header trigger's open state and the dialog it controls in sync. */
+      function setGitTriggerExpanded(anchor, expanded) {
+        if (!anchor || typeof anchor.setAttribute !== 'function') return
+        anchor.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+        if (expanded) anchor.setAttribute('aria-controls', 'dcp-git-menu')
+        else if (typeof anchor.removeAttribute === 'function') anchor.removeAttribute('aria-controls')
+      }
+
     function closeGitSurface() {
       gitRequestId += 1
+      gitRefreshFailures = 0
       if (gitRefreshTimer !== null) { globalThis.clearTimeout(gitRefreshTimer); gitRefreshTimer = null }
       var active = typeof document !== 'undefined' ? document.activeElement : null
       var restoreFocus = active && active.closest ? active.closest('.dcp-git-menu,.dcp-git-pop,.dcp-git-backdrop') : null
@@ -436,6 +463,7 @@
         unmountNode(gitDialog)
         gitDialog = null
       }
+        if (restoreAnchor) setGitTriggerExpanded(restoreAnchor, false)
       if (restoreFocus && restoreAnchor && restoreAnchor.isConnected !== false && typeof restoreAnchor.focus === 'function') {
         restoreAnchor.focus()
       }
@@ -443,13 +471,32 @@
 
     function gitRefresh(binding) {
       if (!gitBindingActive(binding)) return Promise.resolve(null)
-      return rpcCall('gitState', { sessionId: binding.sessionId, includeFiles: false }).then(function (state) {
-        if (gitBinding === binding && gitBindingActive(binding)) gitStateData = state
+      return rpcCall('gitState', { sessionId: binding.sessionId }).then(function (state) {
+        if (gitBinding === binding && gitBindingActive(binding)) {
+          gitRefreshFailures = 0
+          gitStateData = state
+          gitStateCache = { sessionId: binding.sessionId, state: state }
+        }
         return state
       }).catch(function (error) {
-        if (gitBindingActive(binding)) showToast('Git 菜单：' + error.message, { tone: 'error' })
+        if (gitBindingActive(binding)) {
+          gitRefreshFailures += 1
+          if (gitRefreshFailures === 1) showToast('Git 菜单：' + error.message, { tone: 'error' })
+        }
         return null
       })
+    }
+
+    /** Use the state returned by a mutation instead of issuing a second full read. */
+    function applyGitState(binding, state) {
+      if (state === null || state === undefined) return
+      if (gitBinding !== binding || !gitBindingActive(binding)) return
+      gitStateData = state
+      gitStateCache = { sessionId: binding.sessionId, state: state }
+      if (gitMenuSurface !== null) gitMenuSurface.update(state)
+      if (gitPop !== null && gitPop.isConnected !== false && typeof gitPop.__dcpUpdate === 'function') {
+        gitPop.__dcpUpdate(state)
+      }
     }
 
     /**
@@ -471,12 +518,14 @@
       }
       gitBusy = true
       var body = Object.assign({ sessionId: binding.sessionId }, payload)
-      rpcCall(method, body).then(function () {
+      rpcCall(method, body, GIT_ACTION_DEADLINE_MS).then(function (result) {
         gitBusy = false
         if (!gitBindingActive(binding)) return null
         showToast(message)
+        var nextState = result && typeof result.isRepo === 'boolean' && result.totals ? result : null
+        if (nextState !== null) applyGitState(binding, nextState)
         if (typeof after === 'function') after()
-        return gitRefresh(binding)
+        return nextState === null ? gitRefresh(binding) : nextState
       }).catch(function (error) {
         gitBusy = false
         if (gitBindingActive(binding)) {
@@ -512,17 +561,6 @@
      * a given gitState renders without a DOM. Everything user-supplied is escaped
      * here, at the one place the markup is produced.
      */
-    function gitSummaryMarkup(state) {
-      var isRepo = state.isRepo !== false
-      return isRepo
-        ? '<span class="dcp-git-branch">' + gitEscape(state.branch || 'HEAD') + '</span>' +
-          '<span class="dcp-git-counts">' +
-            '<span class="dcp-git-add">+' + state.totals.add + '</span>' +
-            '<span class="dcp-git-del">-' + state.totals.del + '</span>' +
-          '</span>'
-        : '<span class="dcp-git-branch">未初始化 Git 仓库</span>'
-    }
-
     function gitActionsMarkup(state) {
       var isRepo = state && state.isRepo !== false
       var dirtyFiles = isRepo && state.totals ? Number(state.totals.n) || 0 : 0
@@ -551,16 +589,18 @@
     }
 
     function gitBranchPopMarkup() {
-      return '<input class="dcp-git-search" aria-label="搜索分支" autocomplete="off" placeholder="搜索分支" data-git-search>' +
-        '<div class="dcp-git-menu-title">分支</div><div class="dcp-git-list" data-git-branches></div>' +
+      return '<input type="search" class="dcp-git-search" aria-label="搜索分支" name="branch-search" autocomplete="off" spellcheck="false" placeholder="搜索分支…" data-git-search>' +
+        '<div class="dcp-git-menu-title">分支</div><div class="dcp-git-list" role="menu" aria-label="本地分支" data-git-branches></div>' +
         '<button type="button" class="dcp-git-create" data-git-create><span class="dcp-git-create-icon" aria-hidden="true">＋</span><span>创建并检出新分支…</span></button>'
     }
 
     /** One text-input dialog shared by the branch-create and commit flows. */
     function gitDialogMarkup(spec) {
+      var inputName = spec.inputName === undefined ? 'git-input' : spec.inputName
+      var spellcheck = spec.spellcheck === false ? ' spellcheck="false"' : ''
       var body = spec.choices === undefined
         ? '<div class="dcp-git-field"><label for="dcp-git-input">' + gitEscape(spec.label) + '</label>' +
-            '<input id="dcp-git-input" data-git-input autocomplete="off" placeholder="' + gitEscape(spec.placeholder) + '"><div class="dcp-git-error" data-git-error role="alert"></div></div>'
+              '<input id="dcp-git-input" name="' + gitEscape(inputName) + '" data-git-input autocomplete="off"' + spellcheck + ' placeholder="' + gitEscape(spec.placeholder) + '"><div class="dcp-git-error" data-git-error role="alert"></div></div>'
         : '<p class="dcp-git-ask">' + gitEscape(spec.body) + '</p>'
       var foot = spec.choices === undefined
         ? '<button type="button" class="dcp-git-btn2" data-git-cancel>取消</button>' +
@@ -588,6 +628,9 @@
       insertStyles()
       var menu = document.createElement('div')
       menu.className = 'dcp-git-menu'
+      menu.setAttribute('id', 'dcp-git-menu')
+      menu.setAttribute('role', 'dialog')
+      menu.setAttribute('aria-label', 'Git 操作')
       menu.innerHTML = gitMenuMarkup(state)
       document.body.appendChild(menu)
       gitPlace(menu, anchor)
@@ -666,7 +709,7 @@
         Array.prototype.forEach.call(menu.querySelectorAll('[data-act]'), function (node) {
           var act = node.getAttribute('data-act')
           if (act === 'switch') {
-            node.setAttribute('aria-haspopup', 'menu')
+            node.setAttribute('aria-haspopup', 'dialog')
             node.setAttribute('aria-expanded',
               gitPop !== null && gitPop.__dcpMenu === menu && gitPop.__dcpTrigger === node && gitPop.isConnected !== false ? 'true' : 'false')
           }
@@ -721,7 +764,8 @@
       var pop = document.createElement('div')
       pop.className = 'dcp-git-pop'
       pop.innerHTML = gitBranchPopMarkup()
-      pop.setAttribute('role', 'menu')
+        pop.setAttribute('role', 'dialog')
+        pop.setAttribute('aria-label', '切换分支')
       document.body.appendChild(pop)
       var menu = options.menu || null
       var trigger = options.trigger || anchor
@@ -800,7 +844,7 @@
           var on = item.current === true
           var disabled = blockedNames[item.name] !== undefined
           var dirtyNote = on && currentState.totals.n > 0 ? '<span class="dcp-git-bnote">未提交: ' + currentState.totals.n + ' 个文件</span>' : ''
-          return '<button type="button" class="dcp-git-brow" data-branch="' + gitEscape(item.name) + '"' + (disabled ? ' data-disabled="1" disabled' : '') + (on ? ' data-on="1" aria-current="true"' : '') + '>' +
+          return '<button type="button" role="menuitem" class="dcp-git-brow" data-branch="' + gitEscape(item.name) + '"' + (disabled ? ' data-disabled="1" aria-disabled="true" disabled' : '') + (on ? ' data-on="1" aria-current="true"' : '') + '>' +
             '<span class="dcp-git-btext"><span class="dcp-git-bname">' + gitEscape(item.name) + '</span>' +
             (dirtyNote || (item.note ? '<span class="dcp-git-bnote">' + gitEscape(item.note) + '</span>' : '')) + '</span>' +
             (on ? '<span class="dcp-git-check">' + gitIcon('check', 14) + '</span>' : '') + '</button>'
@@ -966,7 +1010,7 @@
     }
 
     /** Thin wrappers: fetch, mount, and record which surface is open. */
-    function toggleGitMenu(anchor, sessionRef, keyboard) {
+    function toggleGitMenu(anchor, sessionRef) {
       insertStyles()
       if (gitMenu !== null && gitBinding && gitBinding.anchor === anchor && gitBindingActive(gitBinding)) {
         gitRequestId += 1
@@ -985,18 +1029,26 @@
       gitBinding = binding
       closeGitSurface()
       var requestId = ++gitRequestId
-      gitStateData = null
-      gitMenuSurface = mountGitMenu(anchor, null, gitSurfaceDeps())
+      var cached = gitStateCache !== null && gitStateCache.sessionId === binding.sessionId ? gitStateCache.state : null
+      gitStateData = cached
+      gitMenuSurface = mountGitMenu(anchor, cached, gitSurfaceDeps())
       gitMenu = gitMenuSurface.node
+      setGitTriggerExpanded(anchor, true)
       var surface = gitMenuSurface
+      function focusFirst() {
+        var first = surface.node.querySelector('[data-act]:not(:disabled)')
+        if (first) first.focus()
+      }
+      if (cached !== null) focusFirst()
       gitRefresh(binding).then(function (state) {
-        if (requestId !== gitRequestId || binding !== gitBinding || !gitBindingActive(binding)) return
-        if (gitMenuSurface !== surface) return
-        surface.update(state)
-        if (keyboard) {
-          var first = surface.node.querySelector('[data-act]:not(:disabled)')
-          if (first) first.focus()
+        if (requestId !== gitRequestId || binding !== gitBinding) return
+        if (!gitBindingActive(binding)) {
+          if (gitMenuSurface === surface) closeGitSurface()
+          return
         }
+        if (gitMenuSurface !== surface) return
+        if (state !== null || cached === null) surface.update(state)
+          if (cached === null) focusFirst()
         scheduleGitRefresh(binding, surface)
       })
     }
@@ -1018,7 +1070,7 @@
           }
           scheduleGitRefresh(binding, surface)
         })
-      }, 2000)
+      }, GIT_REFRESH_INTERVAL_MS)
     }
 
     function openGitBranchPop(anchor, deps) {
@@ -1064,8 +1116,9 @@
       deps.close()
       gitDialog = mountGitDialog({
         title: '提交',
-        label: 'Commit message',
-        placeholder: '填写提交信息',
+          label: '提交信息',
+          placeholder: '填写提交信息…',
+          inputName: 'commit-message',
         confirmLabel: '提交',
         warn: '将暂存全部未提交文件（git add -A）',
         onCancel: deps.close,
@@ -1085,6 +1138,8 @@
         title: '新建分支',
         label: '分支名',
         placeholder: '例如 feature/login',
+          inputName: 'branch-name',
+          spellcheck: false,
         confirmLabel: '创建并切换',
         onCancel: deps.close,
         onConfirm: function (branch, onError) {
@@ -1143,12 +1198,13 @@
         type: 'button',
         className: 'dcp-git-btn',
         'aria-label': 'Git 操作',
-        'aria-haspopup': 'menu',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
         onMouseDown: function (event) { event.preventDefault() },
         onClick: function (event) {
           event.preventDefault()
           event.stopPropagation()
-          toggleGitMenu(event.currentTarget, sessionRef, event.detail === 0)
+          toggleGitMenu(event.currentTarget, sessionRef)
         },
         dangerouslySetInnerHTML: { __html: gitButtonHtml() }
       })

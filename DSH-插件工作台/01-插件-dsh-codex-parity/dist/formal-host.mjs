@@ -12,7 +12,7 @@
  */
 
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, relative, resolve } from 'node:path'
 
@@ -35,8 +35,6 @@ const VERSION = '0.2.0'
 const MAX_ID_LENGTH = 300
 const MAX_REF_INPUT_LENGTH = 300
 const SHA_INPUT_PATTERN = /^[0-9a-f]{4,64}$/i
-const DEFAULT_FILE_LIMIT = 200
-const MAX_FILE_LIMIT = 500
 
 //#region shared helpers
 
@@ -99,20 +97,23 @@ async function findHeader(ctx, sessionId) {
 
 //#region git
 
-const GIT_TIMEOUT_MS = 8000
+const GIT_READ_TIMEOUT_MS = 15000
+const GIT_MUTATION_TIMEOUT_MS = 120000
+const UNTRACKED_ADD_BATCH = 200
 
 /** Run one git command; never throws, callers read `ok`. */
-function gitExec(cwd, args, env) {
+function gitExec(cwd, args, env, timeout = GIT_READ_TIMEOUT_MS) {
   return new Promise((resolve) => {
     execFile('git', args, {
       cwd,
       env: env === undefined ? process.env : { ...process.env, ...env },
       windowsHide: true,
-      timeout: GIT_TIMEOUT_MS,
+      timeout,
       maxBuffer: 8 * 1024 * 1024
     }, (error, stdout, stderr) => {
       resolve({
         ok: error === null,
+        code: error === null ? null : (error.code ?? null),
         stdout: typeof stdout === 'string' ? stdout : String(stdout ?? ''),
         stderr: typeof stderr === 'string' ? stderr : String(stderr ?? '')
       })
@@ -130,9 +131,25 @@ async function gitCwd(ctx, sessionId) {
 /** The session's working directory, or a coded error when it is not a repo. */
 async function requireRepo(ctx, sessionId) {
   const cwd = await gitCwd(ctx, sessionId)
-  const probe = await gitExec(cwd, ['rev-parse', '--is-inside-work-tree'])
-  if (!probe.ok || probe.stdout.trim() !== 'true') throw new RpcError('not-a-repo', `"${cwd}" is not a git work tree`)
+  if (!await inspectRepo(cwd)) throw new RpcError('not-a-repo', `"${cwd}" is not a git work tree`)
   return cwd
+}
+
+/**
+ * Distinguish a plain directory from a directory that Git could not inspect at
+ * all (missing, no permission, Git not installed). Only a real "not a git
+ * repository" answer may drive the menu's no-repo state.
+ */
+async function inspectRepo(cwd) {
+  const info = await stat(cwd).catch(() => null)
+  if (info === null || !info.isDirectory()) {
+    throw new RpcError('unavailable', `"${cwd}" does not exist or is not a directory`)
+  }
+  const probe = await gitExec(cwd, ['rev-parse', '--is-inside-work-tree'])
+  if (probe.ok) return probe.stdout.trim() === 'true'
+  if (probe.code === 'ENOENT') throw new RpcError('git-unavailable', 'Git 未安装或不在 PATH')
+  if (/not a git repository/i.test(probe.stderr)) return false
+  throw new RpcError('git-failed', probe.stderr.trim() || 'git rev-parse --is-inside-work-tree failed')
 }
 
 /**
@@ -264,14 +281,20 @@ async function collectUntrackedStats(cwd, hasHead, paths) {
     }
     const root = await gitExec(cwd, ['rev-parse', '--show-toplevel'], env)
     if (!root.ok || root.stdout.trim() === '') return totals
-    const add = await gitExec(root.stdout.trim(), [
-      '--literal-pathspecs',
-      'add',
-      '--intent-to-add',
-      '--',
-      ...indexablePaths
-    ], env)
-    if (!add.ok) return totals
+    // Windows caps a command line near 32K. One oversized `git add` used to
+    // fail every untracked path at once, so the menu showed +0 -0 for large
+    // untracked trees. Batches share the temporary index and keep going if one
+    // unusual path is rejected.
+    for (let start = 0; start < indexablePaths.length; start += UNTRACKED_ADD_BATCH) {
+      const batch = indexablePaths.slice(start, start + UNTRACKED_ADD_BATCH)
+      await gitExec(root.stdout.trim(), [
+        '--literal-pathspecs',
+        'add',
+        '--intent-to-add',
+        '--',
+        ...batch
+      ], env, GIT_MUTATION_TIMEOUT_MS)
+    }
     const diff = await gitExec(cwd, ['diff', '--numstat', '-z', '--find-renames'], env)
     if (!diff.ok) return totals
     const originalPaths = new Map(paths.map((path) => [path.endsWith('/') ? path.slice(0, -1) : path, path]))
@@ -293,56 +316,21 @@ async function collectUntrackedStats(cwd, hasHead, paths) {
   }
 }
 
-function describeStatus(status) {
-  if (status === '??') return 'untracked'
-  if (status === '!!') return 'ignored'
-  if (status.includes('U') || status === 'AA' || status === 'DD') return 'conflicted'
-  if (status.includes('R')) return 'renamed'
-  if (status.includes('C')) return 'copied'
-  if (status.includes('A')) return 'added'
-  if (status.includes('D')) return 'deleted'
-  if (status.includes('T')) return 'type-changed'
-  if (status.includes('M')) return 'modified'
-  return 'changed'
-}
-
-/**
- * Attach one combined `HEAD -> working tree` numstat to every porcelain entry.
- * The summary counts stay unchanged; this also exposes the exact per-file menu.
- */
-function buildFileChanges(entries, numstat, untrackedStats) {
+/** Fold porcelain entries and their numstat into the one summary the menu uses. */
+function summarizeStatus(entries, numstat, untrackedStats) {
   const counts = new Map()
   for (const record of parseNumstatRecords(numstat)) {
     for (const path of record.paths) counts.set(path, record.stat)
   }
-  return entries.map((entry) => {
+  const totals = { n: 0, add: 0, del: 0 }
+  for (const entry of entries) {
     const stat = entry.status === '??'
       ? untrackedStats.get(entry.path)
       : counts.get(entry.path) ?? (entry.oldPath === null ? undefined : counts.get(entry.oldPath))
     const count = stat ?? { add: 0, del: 0, binary: false }
-    return {
-      path: entry.path,
-      oldPath: entry.oldPath,
-      status: describeStatus(entry.status),
-      code: entry.status,
-      index: entry.status[0],
-      worktree: entry.status[1],
-      staged: entry.status[0] !== ' ' && entry.status[0] !== '?',
-      unstaged: entry.status === '??' || entry.status[1] !== ' ',
-      add: count.add,
-      del: count.del,
-      binary: count.binary === true
-    }
-  })
-}
-
-function sumChanges(changes, predicate = () => true) {
-  const totals = { n: 0, add: 0, del: 0 }
-  for (const change of changes) {
-    if (!predicate(change)) continue
     totals.n += 1
-    totals.add += change.add
-    totals.del += change.del
+    totals.add += count.add
+    totals.del += count.del
   }
   return totals
 }
@@ -362,30 +350,13 @@ function projectState(cwd, root) {
   }
 }
 
-function stateDetailOptions(payload) {
-  const includeFiles = payload?.includeFiles === undefined ? true : payload.includeFiles
-  if (typeof includeFiles !== 'boolean') {
-    throw new RpcError('invalid-request', 'includeFiles must be a boolean')
-  }
-  const fileLimit = payload?.fileLimit === undefined ? DEFAULT_FILE_LIMIT : payload.fileLimit
-  if (!Number.isInteger(fileLimit) || fileLimit < 1 || fileLimit > MAX_FILE_LIMIT) {
-    throw new RpcError('invalid-request', `fileLimit must be an integer from 1 to ${MAX_FILE_LIMIT}`)
-  }
-  return { includeFiles, fileLimit }
-}
-
 /** `gitState` — the summary line and branch list the menu needs. */
 async function gitState(ctx, payload) {
   const sessionId = assertSafeId(payload?.sessionId, 'sessionId')
   const cwd = await gitCwd(ctx, sessionId)
-  const detailOptions = stateDetailOptions(payload)
-  const probe = await gitExec(cwd, ['rev-parse', '--is-inside-work-tree'])
-  if (!probe.ok || probe.stdout.trim() !== 'true') {
+  if (!await inspectRepo(cwd)) {
     return {
-      detailVersion: 1,
-      generatedAt: Date.now(),
       isRepo: false,
-      state: 'no-repo',
       project: projectState(cwd, null),
       branch: null,
       detachedSha: '',
@@ -394,17 +365,7 @@ async function gitState(ctx, payload) {
       hasRemote: false,
       hasUpstream: false,
       ahead: 0,
-      totals: { n: 0, add: 0, del: 0 },
-      counts: { total: 0, staged: 0, unstaged: 0 },
-      files: [],
-      detail: {
-        filesIncluded: detailOptions.includeFiles,
-        fileLimit: detailOptions.fileLimit,
-        totalFiles: 0,
-        returnedFiles: 0,
-        truncated: false,
-        omittedFiles: 0
-      }
+      totals: { n: 0, add: 0, del: 0 }
     }
   }
   const [branchOut, symOut, shaOut, refsOut, statusOut, numstatOut, wtOut, remoteOut] = await Promise.all([
@@ -437,7 +398,7 @@ async function gitState(ctx, payload) {
   const entries = parseStatusEntries(statusOut.stdout)
   const untrackedPaths = entries.filter((entry) => entry.status === '??').map((entry) => entry.path)
   const untrackedStats = await collectUntrackedStats(cwd, shaOut.ok, untrackedPaths)
-  const changes = buildFileChanges(entries, numstat, untrackedStats)
+  const totals = summarizeStatus(entries, numstat, untrackedStats)
   // `rev-parse` fails on a branch with no commit yet (a fresh `git init`), so fall
   // back to the symbolic ref, which still knows which branch HEAD points at.
   const unbornBranch = !branchOut.ok && symOut.ok ? symOut.stdout.trim() : ''
@@ -470,18 +431,8 @@ async function gitState(ctx, payload) {
   // A branch with no commits has no ref for `for-each-ref` to list, so the
   // symbolic ref above is the only evidence it exists; show it as the current one.
   if (unbornBranch !== '') branches.push({ name: unbornBranch, current: true, note: '还没有提交' })
-  const totals = sumChanges(changes)
-  const counts = {
-    total: changes.length,
-    staged: changes.filter((file) => file.staged).length,
-    unstaged: changes.filter((file) => file.unstaged).length
-  }
-  const files = detailOptions.includeFiles ? changes.slice(0, detailOptions.fileLimit) : []
   return {
-    detailVersion: 1,
-    generatedAt: Date.now(),
     isRepo: true,
-    state: detached ? 'detached' : 'branch',
     project: projectState(cwd, root),
     branch: detached ? null : headRef,
     mainBranch: worktrees.length > 0 && worktrees[0].branch !== null ? worktrees[0].branch : headRef,
@@ -491,17 +442,7 @@ async function gitState(ctx, payload) {
     hasRemote: remoteOut.ok && remoteOut.stdout.trim() !== '',
     hasUpstream,
     ahead,
-    totals,
-    counts,
-    files,
-    detail: {
-      filesIncluded: detailOptions.includeFiles,
-      fileLimit: detailOptions.fileLimit,
-      totalFiles: changes.length,
-      returnedFiles: files.length,
-      truncated: detailOptions.includeFiles && changes.length > files.length,
-      omittedFiles: changes.length - files.length
-    }
+    totals
   }
 }
 
@@ -531,11 +472,8 @@ function parseWorktrees(text) {
 async function gitInit(ctx, payload) {
   const sessionId = assertSafeId(payload?.sessionId, 'sessionId')
   const cwd = await gitCwd(ctx, sessionId)
-  const probe = await gitExec(cwd, ['rev-parse', '--is-inside-work-tree'])
-  if (probe.ok && probe.stdout.trim() === 'true') {
-    throw new RpcError('already-repo', '该目录已经是 Git 仓库')
-  }
-  const out = await gitExec(cwd, ['init'])
+  if (await inspectRepo(cwd)) throw new RpcError('already-repo', '该目录已经是 Git 仓库')
+  const out = await gitExec(cwd, ['init'], undefined, GIT_MUTATION_TIMEOUT_MS)
   if (!out.ok) throw new RpcError('git-failed', out.stderr.trim() || 'git init failed')
   return gitState(ctx, { sessionId })
 }
@@ -588,7 +526,7 @@ async function gitBranchSwitch(ctx, payload) {
   const branch = await assertBranchName(cwd, payload?.branch)
   const localRef = await gitExec(cwd, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`])
   if (!localRef.ok) throw new RpcError('git-failed', `branch ${branch} does not exist`)
-  const out = await gitExec(cwd, ['switch', '--no-guess', branch])
+  const out = await gitExec(cwd, ['switch', '--no-guess', branch], undefined, GIT_MUTATION_TIMEOUT_MS)
   if (!out.ok) throw new RpcError('git-failed', out.stderr.trim() || `switch ${branch} failed`)
   return gitState(ctx, { sessionId })
 }
@@ -602,7 +540,7 @@ async function gitBranchCreate(ctx, payload) {
   // branch off the unborn HEAD works when no base is named.
   const head = await gitExec(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD'])
   const base = head.ok ? await resolveBaseCommit(cwd, requestedBase) : null
-  const out = await gitExec(cwd, base === null ? ['switch', '-c', name] : ['switch', '-c', name, base])
+  const out = await gitExec(cwd, base === null ? ['switch', '-c', name] : ['switch', '-c', name, base], undefined, GIT_MUTATION_TIMEOUT_MS)
   if (!out.ok) throw new RpcError('git-failed', out.stderr.trim() || `create ${name} failed`)
   return gitState(ctx, { sessionId })
 }
@@ -613,9 +551,9 @@ async function gitCommit(ctx, payload) {
   const message = typeof payload?.message === 'string' ? payload.message.trim() : ''
   if (message === '') throw new RpcError('invalid-request', 'message must contain non-whitespace content')
   const cwd = await requireRepo(ctx, sessionId)
-  const add = await gitExec(cwd, ['add', '-A'])
+  const add = await gitExec(cwd, ['add', '-A'], undefined, GIT_MUTATION_TIMEOUT_MS)
   if (!add.ok) throw new RpcError('git-failed', add.stderr.trim() || 'git add -A failed')
-  const commit = await gitExec(cwd, ['commit', '-m', message])
+  const commit = await gitExec(cwd, ['commit', '-m', message], undefined, GIT_MUTATION_TIMEOUT_MS)
   if (!commit.ok) throw new RpcError('git-failed', commit.stderr.trim() || 'git commit failed')
   return gitState(ctx, { sessionId })
 }
@@ -647,7 +585,7 @@ async function gitPush(ctx, payload) {
     '--',
     remote,
     `refs/heads/${branch}:${remoteRef}`
-  ])
+  ], undefined, GIT_MUTATION_TIMEOUT_MS)
   if (!out.ok) throw new RpcError('git-failed', out.stderr.trim() || 'git push failed')
   return { pushed: true }
 }

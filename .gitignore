@@ -6,8 +6,12 @@ artifacts/tmp/
 *.jsonl
 
 # 打包与编辑中间产物，可由 node scripts/pack.mjs 重新生成
-DSH-插件工作台/01-插件-dsh-codex-parity/.pack/
+DSH-插件工作台/*/.pack/
 *.preedit
+
+# 本地安装备份与评审截图，不属于发布物
+artifacts/install-backup-*/
+artifacts/*-review.png
 
 # Node / 编辑器 / OS
 node_modules/

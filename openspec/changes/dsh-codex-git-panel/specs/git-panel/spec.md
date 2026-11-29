@@ -7,11 +7,11 @@
 ## ADDED Requirements
 
 ### Requirement: 插件只包含 Git 功能
-客户端 SHALL 只注册 `shell.overlay`（操作 toast）一个槽位，SHALL NOT 注册会话菜单项、右侧栏 tab 或设置页；Host SHALL 只注册 `ping` 与 `git*` 路由，SHALL NOT 提供 `forkAt`、`promptSession`、`trashSession`、`listTrash`、`restoreTrash`、`purgeTrash`、`gitDiff`。
+客户端 SHALL 只注册 `shell.overlay`（操作 toast）与 `conversation.session.header.utilities`（Git 入口按钮）两个槽位，SHALL NOT 注册会话菜单项、右侧栏 tab 或设置页；Host SHALL 只注册 `ping` 与 `git*` 路由，SHALL NOT 提供 `forkAt`、`promptSession`、`trashSession`、`listTrash`、`restoreTrash`、`purgeTrash`、`gitDiff`。
 
 #### Scenario: 加载后的注册面
 - **WHEN** 插件完成加载
-- **THEN** 客户端只注册 toast overlay，Host 只暴露 Git 相关路由
+- **THEN** 客户端注册 toast overlay 与 Git 入口按钮槽位，Host 只暴露 Git 相关路由
 
 #### Scenario: 会话行菜单
 - **WHEN** 用户右键会话行或打开会话行 `⋯` 菜单
@@ -25,7 +25,7 @@
 - **THEN** Git 按钮紧邻工作区 pill 左侧且独立成组，可点击打开菜单
 
 ### Requirement: 菜单为白色黑字并显示汇总
-菜单 SHALL 使用白色背景、深色文字，顶部汇总行 SHALL 显示当前分支名与总增减计数（`分支 +N -M`）。
+菜单 SHALL 使用与宿主主题一致的浮层背景和文字颜色，顶部汇总行 SHALL 显示当前分支名与总增减计数（`分支 +N -M`）。
 
 #### Scenario: 打开菜单
 - **WHEN** 用户点击 Git 按钮
@@ -86,7 +86,7 @@
 - **THEN** 初始化按钮置灰不可点击
 
 ### Requirement: 数据刷新时机
-菜单 SHALL 在打开时拉取一次 `gitState`；commit / push / 切分支 / 建分支 / init 成功后各刷新一次；不做定时轮询。
+菜单 SHALL 在打开时拉取一次 `gitState`；打开期间每 10 秒刷新一次，页面隐藏或操作进行中暂停；commit / push / 切分支 / 建分支 / init 成功后刷新。
 
 #### Scenario: 操作后刷新
 - **WHEN** 用户完成任一 Git 操作
