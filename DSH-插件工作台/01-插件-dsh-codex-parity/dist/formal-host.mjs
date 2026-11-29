@@ -31,7 +31,7 @@ export const name = 'dsh-codex-parity'
 export const inject = []
 
 const LOG = '[dsh-codex-parity]'
-const VERSION = '0.1.0'
+const VERSION = '0.2.0'
 const MAX_ID_LENGTH = 300
 const MAX_REF_INPUT_LENGTH = 300
 const SHA_INPUT_PATTERN = /^[0-9a-f]{4,64}$/i

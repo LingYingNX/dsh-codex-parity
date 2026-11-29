@@ -1,6 +1,6 @@
 {
   "name": "dsh-codex-parity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "为 DeepSeek Harness (DSH Desktop) 加一个 Codex 风格的 Git 面板：会话头部 Git 按钮，提供提交、推送、切换分支、创建并切换与初始化仓库。",
   "license": "MIT",
   "type": "module",

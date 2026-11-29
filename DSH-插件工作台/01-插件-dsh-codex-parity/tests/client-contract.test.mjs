@@ -338,7 +338,7 @@ function makeCtx(connection) {
   }
   const services = {
     slots,
-    connection: connection || { rpc: { call: async () => ({ ok: true, value: { version: '0.1.0' } }) } }
+    connection: connection || { rpc: { call: async () => ({ ok: true, value: { version: '0.2.0' } }) } }
   }
   return {
     get(name) {

@@ -26,7 +26,7 @@ function check(label, fn) {
 console.log('\n== plugin contract ==')
 check('exports name', () => assert.equal(host.name, 'dsh-codex-parity'))
 check('exports apply()', () => assert.equal(typeof host.apply, 'function'))
-check('version is reported', () => assert.equal(VERSION, '0.1.0'))
+check('version is reported', () => assert.equal(VERSION, '0.2.0'))
 check('inject is empty so the plugin always activates', () => {
   assert.ok(Array.isArray(host.inject))
   assert.deepEqual(

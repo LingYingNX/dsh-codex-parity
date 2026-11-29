@@ -172,7 +172,7 @@ try {
   await check('reports the plugin version', async () => {
     const result = await callRoute(harness.routes, 'ping', {})
     assert.equal(result.ok, true)
-    assert.equal(result.value.version, '0.1.0')
+    assert.equal(result.value.version, '0.2.0')
   })
 
   console.log('\n== git feature (real repo) ==')
